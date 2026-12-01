@@ -6,8 +6,6 @@ import sqlite3
 import time
 import uuid
 import hashlib
-import toastfit
-
 def clean(value):
     return "".join(c if c.isprintable() else "?" for c in str(value))
 
