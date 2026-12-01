@@ -761,6 +761,8 @@ subscriptions = {}
 users_with_avatars = set()
 rate_limits = {}
 hash_cache = {}
+served_profiles = {}
+SERVED_PROFILES_MAX = 100000
 ip_connections = {}
 auth_rate_limits = {}
 AUTH_PATHS = ('/api/auth/register', '/api/auth/login')
@@ -1356,20 +1358,46 @@ async def handle_login(request):
     return toast_response("logged_in", 200, status="success", token=token)
 
 
-async def handle_user_profile(request):
-    requested = os.path.basename(request.match_info['uuid']).lower()
+async def current_profile_state(requested):
     target_uuid = resolve_canonical(requested)
     file_path = os.path.join(AVATAR_DIR, f"{target_uuid}.nbt")
-    equipped = []
-
+    avatar_hash = None
     if os.path.exists(file_path):
         if target_uuid not in hash_cache:
             hash_cache[target_uuid] = await asyncio.to_thread(get_file_hash_sync, file_path)
+        avatar_hash = hash_cache[target_uuid]
+    return (target_uuid, avatar_hash, tuple(pride_badges_for(target_uuid)))
 
-        equipped.append({"owner": requested, "id": "avatar", "hash": hash_cache[target_uuid]})
+
+def remember_served_profile(request, requested, state):
+    raw_token = request.headers.get('token', '')
+    requester = raw_token.split(':')[0].strip().lower()
+    if not is_valid_uuid(requester):
+        return
+    if len(served_profiles) >= SERVED_PROFILES_MAX:
+        served_profiles.clear()
+    served_profiles[(requester, requested)] = state
+
+
+async def served_profile_is_stale(requester, requested):
+    served = served_profiles.get((requester, requested))
+    if served is None:
+        return False
+    return served != await current_profile_state(requested)
+
+
+async def handle_user_profile(request):
+    requested = os.path.basename(request.match_info['uuid']).lower()
+    state = await current_profile_state(requested)
+    target_uuid, avatar_hash, pride = state
+    equipped = []
+
+    if avatar_hash is not None:
+        equipped.append({"owner": requested, "id": "avatar", "hash": avatar_hash})
         log_debug(f"[PROFILER] Serving profile {display_name(requested)} (requested={requested} canonical_uuid={target_uuid})")
 
-    return web.json_response({"equipped": equipped, "equippedBadges": {"pride": pride_badges_for(target_uuid), "special": []}}, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+    remember_served_profile(request, requested, state)
+    return web.json_response({"equipped": equipped, "equippedBadges": {"pride": list(pride), "special": []}}, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 async def download_avatar(request):
@@ -1673,8 +1701,12 @@ async def websocket_handler(request):
                 if alias and has_avatar:
                     for watcher in list(subscriptions.get(alias, ())):
                         watcher_ws = active_connections.get(watcher)
-                        if watcher != ident and watcher_ws is not None:
-                            await safe_send(watcher_ws, b'\x02' + uuid.UUID(alias).bytes)
+                        if watcher == ident or watcher_ws is None:
+                            continue
+                        watcher_uuid = connection_info.get(watcher, {}).get("canonical_uuid")
+                        if watcher_uuid and await served_profile_is_stale(watcher_uuid, alias):
+                            if await safe_send(watcher_ws, b'\x02' + uuid.UUID(alias).bytes):
+                                log_debug(f"[EVENT-OUT] Alias registered {display_name(ident)} -> {display_name(watcher)}")
 
             async for msg in ws:
                 if msg.type == WSMsgType.BINARY:
@@ -1746,8 +1778,9 @@ async def websocket_handler(request):
                             client_subs += 1
                         log_debug(f"[WS-SUB] {display_name(ident)} -> {display_name(target_uuid)}")
 
-                        if resolve_canonical(target_uuid) in users_with_avatars:
+                        if await served_profile_is_stale(client_uuid, target_uuid):
                             await ws.send_bytes(b'\x02' + uuid.UUID(target_uuid).bytes)
+                            log_debug(f"[EVENT-OUT] Stale profile on subscribe {display_name(target_uuid)} -> {display_name(ident)}")
 
                     elif cmd == 3 and len(data) >= 17:
                         target_uuid = str(uuid.UUID(bytes=data[1:17]))
