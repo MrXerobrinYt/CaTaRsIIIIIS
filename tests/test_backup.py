@@ -40,16 +40,16 @@ class BackupTests(unittest.TestCase):
                 self.assertIn("data/users.db", names)
                 self.assertIn("data/avatars/avatar.nbt", names)
                 self.assertIn("data/.jwt_secret", names)
-                extracted = Path(temp) / "extracted"
-                archive.extractall(extracted, filter="data")
-            restored = sqlite3.connect(extracted / "data" / "users.db")
+                extracted = Path(temp) / "restored.db"
+                extracted.write_bytes(archive.extractfile("data/users.db").read())
+                restored = sqlite3.connect(extracted)
             try:
                 value = restored.execute("SELECT value FROM sample").fetchone()[0]
             finally:
                 restored.close()
             self.assertEqual(value, "committed-in-wal")
             self.assertEqual(
-                (extracted / "data" / "avatars" / "avatar.nbt").read_bytes(),
+                archive.extractfile("data/avatars/avatar.nbt").read(),
                 b"avatar-data",
             )
 
