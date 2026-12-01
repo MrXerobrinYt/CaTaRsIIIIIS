@@ -134,7 +134,7 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post(
             "/api/auth/register",
             json={
-                "uuid": "00000000-0000-0000-0000-000000000000",
+                "uuid": server.canonical_uuid_for("not valid!"),
                 "username": "not valid!",
                 "hash": "password",
             },
