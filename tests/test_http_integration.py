@@ -1,0 +1,144 @@
+"""HTTP integration tests for the backend's public and authentication routes.
+
+The server module creates its SQLite database relative to the working directory.
+Use a temporary working directory so these tests never touch a developer's data/.
+"""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from aiohttp.test_utils import TestClient, TestServer
+from aiohttp import web
+
+_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+_TEST_ROOT = tempfile.mkdtemp(prefix="figura-backend-tests-")
+os.environ.update({
+    "PORT": "55000",
+    "IP": "127.0.0.1",
+    "DEBUG": "false",
+    "AVATAR_DIR": str(Path(_TEST_ROOT) / "avatars"),
+    "REQUIRE_AUTH": "true",
+    "TOKEN_LIFETIME_DAYS": "30",
+    "MAX_PING_BPS": "1000000",
+    "MAX_PING_SIZE": "8000",
+    "MAX_AVATAR_SIZE": "256000",
+    "MAX_AVATAR_UNPACKED_SIZE": "16777216",
+    "RATE_LIMIT_REQUESTS": "1000",
+    "RATE_LIMIT_WINDOW": "60",
+    "RATE_LIMIT_CLEANUP_INTERVAL": "3600",
+    "LOGIN_RATE_LIMIT_REQUESTS": "100",
+    "LOGIN_RATE_LIMIT_WINDOW": "60",
+    "WS_MAX_CONNECTIONS_PER_IP": "5",
+    "WS_MAX_MESSAGES_PER_SEC": "50",
+    "WS_MAX_SUBS_PER_CLIENT": "256",
+    "TRUSTED_PROXIES": "127.0.0.1,::1",
+    "CUSTOM_REAL_IP_HEADER": "X-Forwarded-For",
+    "MIN_ADDON_VERSION": "1.9.3",
+    "ASSETS_UPDATE_INTERVAL_HOURS": "0",
+    "ASSETS_RATE_LIMIT_REQUESTS": "1000",
+    "ASSETS_RATE_LIMIT_WINDOW": "60",
+    "ASSETS_CIRCUIT_FAIL_THRESHOLD": "5",
+    "ASSETS_CIRCUIT_RESET_SECONDS": "300",
+    "ASSETS_REPO": "FiguraMC/Assets",
+    "ASSETS_REF": "main",
+    "MAX_PRIDE_BADGE_ID": "63",
+    "REPORT_REASON_MAX": "200",
+    "REPORT_MAX_PER_DAY": "5",
+})
+sys.path.insert(0, _REPO_ROOT)
+os.chdir(_TEST_ROOT)
+
+import server  # noqa: E402
+
+
+class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        # Exercise the real handlers and middleware without starting background
+        # jobs (notably the periodic GitHub asset synchronizer).
+        app = web.Application(middlewares=[server.security_middleware])
+        app.router.add_get("/health", server.handle_health)
+        app.router.add_get("/api/health", server.handle_health)
+        app.router.add_get("/api/version", server.handle_version)
+        app.router.add_post("/api/auth/register", server.handle_register)
+        app.router.add_post("/api/auth/login", server.handle_login)
+        self.client = TestClient(TestServer(app))
+        await self.client.start_server()
+
+    async def asyncTearDown(self):
+        await self.client.close()
+
+    async def register(self, username, password="correct-horse-battery"):
+        client_uuid = server.canonical_uuid_for(username)
+        response = await self.client.post(
+            "/api/auth/register",
+            json={"uuid": client_uuid, "username": username, "hash": password},
+        )
+        return client_uuid, response
+
+    async def test_health_endpoint_returns_service_status_and_security_headers(self):
+        response = await self.client.get("/health")
+        self.assertEqual(response.status, 200)
+        body = await response.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["service"], "figura-unchained-backend")
+        self.assertIn("X-Content-Type-Options", response.headers)
+        self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+
+    async def test_api_health_alias_returns_ok(self):
+        response = await self.client.get("/api/health")
+        self.assertEqual(response.status, 200)
+        self.assertEqual((await response.json())["status"], "ok")
+
+    async def test_register_then_login_returns_valid_jwt(self):
+        username = "HttpFlowUser"
+        client_uuid, response = await self.register(username)
+        self.assertEqual(response.status, 200)
+        registered = await response.json()
+        self.assertEqual(registered["status"], "success")
+        self.assertTrue(registered.get("token"))
+
+        login = await self.client.post(
+            "/api/auth/login",
+            json={"uuid": client_uuid, "username": username, "hash": "correct-horse-battery"},
+        )
+        self.assertEqual(login.status, 200)
+        logged_in = await login.json()
+        self.assertEqual(logged_in["status"], "success")
+        payload = server.jwt.decode(logged_in["token"], server.JWT_SECRET, algorithms=["HS256"])
+        self.assertEqual(payload["uuid"], client_uuid)
+
+    async def test_duplicate_registration_is_rejected(self):
+        username = "DuplicateUser"
+        _, first = await self.register(username)
+        self.assertEqual(first.status, 200)
+        _, second = await self.register(username)
+        self.assertEqual(second.status, 409)
+        self.assertEqual((await second.json())["type"], "error")
+
+    async def test_wrong_password_is_rejected(self):
+        username = "WrongPasswordUser"
+        client_uuid, registered = await self.register(username)
+        self.assertEqual(registered.status, 200)
+        response = await self.client.post(
+            "/api/auth/login",
+            json={"uuid": client_uuid, "username": username, "hash": "incorrect-password"},
+        )
+        self.assertEqual(response.status, 401)
+        self.assertEqual((await response.json())["type"], "error")
+
+    async def test_invalid_username_is_rejected(self):
+        response = await self.client.post(
+            "/api/auth/register",
+            json={
+                "uuid": "00000000-0000-0000-0000-000000000000",
+                "username": "not valid!",
+                "hash": "password",
+            },
+        )
+        self.assertEqual(response.status, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()
