@@ -732,27 +732,35 @@ def check_auth(request, client_uuid):
 
 
 def get_real_ip(request):
+    remote = request.remote
     try:
-        client_ip = ipaddress.ip_address(request.remote)
-    except ValueError:
-        return request.remote
+        client_ip = ipaddress.ip_address(remote)
+    except (ValueError, TypeError):
+        return remote or "unknown"
 
-    is_trusted = any(client_ip in net for net in trusted_networks)
+    if not any(client_ip in net for net in trusted_networks):
+        return str(client_ip)
 
-    if is_trusted:
-        # Cloudflare sends the real client IP in CF-Connecting-IP.
-        if CUSTOM_REAL_IP_HEADER:
-            custom_ip = request.headers.get(CUSTOM_REAL_IP_HEADER)
-            if custom_ip:
-                return custom_ip.split(',')[0].strip()
-        xff = request.headers.get("X-Forwarded-For")
-        if xff:
-            return xff.split(',')[0].strip()
-        xreal = request.headers.get("X-Real-IP")
-        if xreal:
-            return xreal.strip()
+    # Forwarded headers are only trusted from configured proxy networks.
+    # Validate the selected value before using it as a rate-limit key or log field.
+    candidates = []
+    if CUSTOM_REAL_IP_HEADER:
+        candidates.append(request.headers.get(CUSTOM_REAL_IP_HEADER))
+    candidates.extend((
+        request.headers.get("CF-Connecting-IP"),
+        request.headers.get("X-Forwarded-For"),
+        request.headers.get("X-Real-IP"),
+    ))
+    for raw in candidates:
+        if not raw:
+            continue
+        first = raw.split(",", 1)[0].strip()
+        try:
+            return str(ipaddress.ip_address(first))
+        except ValueError:
+            continue
 
-    return request.remote
+    return str(client_ip)
 
 
 # ---------------------------------------------------------------------------
