@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Create a consistent SQLite + avatar backup of Figura Unchained data.
+"""Create a SQLite snapshot and avatar-file backup for Figura Unchained.
 
-The archive contains the SQLite database, avatar directory, and JWT signing
-secret. Treat the resulting archive as sensitive account data.
+SQLite is captured with its online backup API. Avatar files are copied
+separately, so stop avatar writes during backup when cross-file consistency
+is required. Treat the resulting archive as sensitive account data.
 """
 import argparse
 import os
@@ -56,7 +57,7 @@ def create_backup(destination: Path) -> Path:
             source.close()
 
         if avatar_dir.is_dir():
-            shutil.copytree(avatar_dir, staged_data / "avatars")
+            shutil.copytree(avatar_dir, staged_data / "avatars", symlinks=True)
         else:
             (staged_data / "avatars").mkdir()
 
