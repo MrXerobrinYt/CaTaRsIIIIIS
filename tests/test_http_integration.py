@@ -188,11 +188,11 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         try:
             hello = await ws.receive(timeout=2)
             self.assertEqual(hello.type.name, "BINARY")
-            self.assertEqual(hello.data, b"\\x00")
+            self.assertEqual(hello.data, b"\x00")
 
             auth = await ws.receive(timeout=2)
             self.assertEqual(auth.type.name, "BINARY")
-            self.assertTrue(auth.data.startswith(b"\\x03\\x00"))
+            self.assertTrue(auth.data.startswith(b"\x03\x00"))
         finally:
             await ws.close()
 
