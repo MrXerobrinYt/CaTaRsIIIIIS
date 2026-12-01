@@ -93,6 +93,20 @@ Connect the repository to Render as a Blueprint and let it read `render.yaml`, o
 
 Set secrets and any deployment-specific proxy settings in the Render dashboard. For persistent user accounts and avatars, attach a persistent disk mounted at the configured data directory. Do not assume the free service filesystem survives restarts.
 
+## Backups
+
+Create a consistent SQLite + avatar backup while the service is running:
+
+```bash
+python backup.py
+```
+
+The archive is written to `backups/` (or to the directory passed as the first argument). It contains the SQLite database, avatar files, and JWT signing secret. The script uses SQLite's online backup API so committed WAL data is included. The archive is created with owner-only permissions where supported.
+
+Backups contain account data and a signing secret. Store them outside the web root, restrict access, and encrypt them before uploading to external storage. Keep multiple dated copies on storage that is independent from the application host.
+
+To restore, stop the backend, extract the archive in a protected temporary location, then replace the corresponding `data/users.db`, `data/avatars/`, and `data/.jwt_secret` entries. Preserve file ownership and permissions, then start the backend. Do not restore an archive over a running database.
+
 ## Tests
 
 Run the standard-library test suite:
