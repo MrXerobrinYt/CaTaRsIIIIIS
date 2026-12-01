@@ -64,6 +64,7 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         app.router.add_get("/api/version", server.handle_version)
         app.router.add_post("/api/auth/register", server.handle_register)
         app.router.add_post("/api/auth/login", server.handle_login)
+        app.router.add_get("/ws", server.websocket_handler)
         self.client = TestClient(TestServer(app))
         await self.client.start_server()
 
@@ -162,6 +163,37 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
             headers={"CF-Connecting-IP": "198.51.100.20"},
         )
         self.assertEqual(server.get_real_ip(request), "198.51.100.20")
+
+    async def test_authenticated_websocket_handshake(self):
+        username = "WebSocketFlowUser"
+        client_uuid, registered = await self.register(username)
+        self.assertEqual(registered.status, 200)
+
+        login = await self.client.post(
+            "/api/auth/login",
+            json={"uuid": client_uuid, "username": username, "hash": "correct-horse-battery"},
+        )
+        self.assertEqual(login.status, 200)
+        token = (await login.json())["token"]
+
+        ws = await self.client.ws_connect(
+            "/ws",
+            headers={
+                "token": f"{client_uuid}:{token}",
+                "addon-version": "1.9.5",
+                "client-username": username,
+            },
+        )
+        try:
+            hello = await ws.receive(timeout=2)
+            self.assertEqual(hello.type.name, "BINARY")
+            self.assertEqual(hello.data, b"\\x00")
+
+            auth = await ws.receive(timeout=2)
+            self.assertEqual(auth.type.name, "BINARY")
+            self.assertTrue(auth.data.startswith(b"\\x03\\x00"))
+        finally:
+            await ws.close()
 
 
 if __name__ == "__main__":
