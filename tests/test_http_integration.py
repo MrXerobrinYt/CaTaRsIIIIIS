@@ -195,6 +195,24 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await ws.close()
 
+    async def test_profile_is_marked_stale_after_avatar_file_changes(self):
+        requester_uuid = server.canonical_uuid_for("ProfileRequester")
+        target_uuid = server.canonical_uuid_for("ProfileTarget")
+        avatar_path = Path(server.AVATAR_DIR) / f"{target_uuid}.nbt"
+        avatar_path.write_bytes(b"avatar-before")
+
+        server.served_profiles.clear()
+        server.hash_cache.pop(target_uuid, None)
+        first_state = await server.current_profile_state(target_uuid)
+        request = SimpleNamespace(headers={"token": f"{requester_uuid}:test-token"})
+        server.remember_served_profile(request, target_uuid, first_state)
+
+        avatar_path.write_bytes(b"avatar-after")
+        server.hash_cache.pop(target_uuid, None)
+        self.assertTrue(
+            await server.served_profile_is_stale(requester_uuid, target_uuid)
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
