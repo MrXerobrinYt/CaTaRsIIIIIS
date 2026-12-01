@@ -71,7 +71,7 @@ class TestAuthStatus(unittest.TestCase):
         server.db_conn.execute.return_value.fetchone.return_value = (1,)
         request = MagicMock()
         request.headers = {}
-        authed, reason = server.auth_status(request, "550e8400-e29b-41d4-a716-446655440000")
+        authed, reason = server.auth_status(request, server.canonical_uuid_for("AuthTestUser"))
         self.assertFalse(authed)
         self.assertEqual(reason, "account-banned")
 
@@ -80,15 +80,16 @@ class TestAuthStatus(unittest.TestCase):
         server.db_conn.execute.return_value.fetchone.side_effect = [None, None]
         request = MagicMock()
         request.headers = {}
-        authed, reason = server.auth_status(request, "550e8400-e29b-41d4-a716-446655440000")
+        authed, reason = server.auth_status(request, server.canonical_uuid_for("AuthTestUser"))
         self.assertFalse(authed)
         self.assertEqual(reason, "unregistered")
 
     def test_auth_disabled(self):
         server.REQUIRE_AUTH = False
+        server.db_conn.execute.return_value.fetchone.side_effect = [None, None]
         request = MagicMock()
         request.headers = {}
-        authed, reason = server.auth_status(request, "550e8400-e29b-41d4-a716-446655440000")
+        authed, reason = server.auth_status(request, server.canonical_uuid_for("AuthTestUser"))
         self.assertTrue(authed)
         self.assertEqual(reason, "auth-disabled")
 
@@ -96,7 +97,7 @@ class TestAuthStatus(unittest.TestCase):
         server.db_conn.execute.return_value.fetchone.side_effect = [None, (1,)]
         request = MagicMock()
         request.headers = {}
-        authed, reason = server.auth_status(request, "550e8400-e29b-41d4-a716-446655440000")
+        authed, reason = server.auth_status(request, server.canonical_uuid_for("AuthTestUser"))
         self.assertFalse(authed)
         self.assertEqual(reason, "no-token")
 
@@ -104,7 +105,7 @@ class TestAuthStatus(unittest.TestCase):
         server.db_conn.execute.return_value.fetchone.side_effect = [None, (1,)]
         request = MagicMock()
         request.headers = {"token": "invalid-token"}
-        authed, reason = server.auth_status(request, "550e8400-e29b-41d4-a716-446655440000")
+        authed, reason = server.auth_status(request, server.canonical_uuid_for("AuthTestUser"))
         self.assertFalse(authed)
         self.assertEqual(reason, "token-invalid")
 
@@ -133,7 +134,7 @@ class TestProfileEndpoint(unittest.IsolatedAsyncioTestCase):
     @patch("server.asyncio.to_thread")
     async def test_profile_with_avatar(self, mock_to_thread, mock_exists):
         mock_to_thread.return_value = "abc123hash"
-        target_uuid = "550e8400-e29b-41d4-a716-446655440000"
+        target_uuid = server.canonical_uuid_for("AuthTestUser")
         server.uuid_to_username[target_uuid] = "TestPlayer"
         server.user_canonical_uuids["TestPlayer"] = target_uuid
 
