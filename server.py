@@ -536,13 +536,8 @@ def clean_version(raw):
 
 
 def addon_version_status(version):
-    if not version:
-        return "missing"
-    parsed = parse_addon_version(version)
-    if parsed is None:
-        return "invalid"
-    if parsed < MIN_ADDON_VERSION:
-        return "outdated"
+    # Version enforcement is intentionally disabled for this deployment.
+    # Keep accepting clients that omit addon-version or report older versions.
     return "ok"
 
 
