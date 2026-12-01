@@ -47,7 +47,7 @@ def create_backup(destination: Path) -> Path:
 
         # sqlite3 backup() includes committed WAL data and is safer than
         # copying the live database file while the service is running.
-        source = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+        source = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
         target = sqlite3.connect(staged_data / "users.db")
         try:
             source.backup(target)
