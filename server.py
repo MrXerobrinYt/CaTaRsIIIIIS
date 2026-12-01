@@ -5,7 +5,7 @@ Original: https://github.com/bulbat0n/figura-unchained-backend
 Optimizations for Render + reachability from Russia:
   * Health checks (/health, /api/health) for Render uptime monitoring
   * Graceful shutdown on SIGTERM/SIGINT (Render sends SIGTERM on restart)
-  * SQLite WAL mode + connection pooling for concurrent reads/writes
+  * SQLite WAL mode + a shared connection protected by a process-wide lock
   * Structured JSON logging (Render captures stdout)
   * Security headers (HSTS, X-Frame-Options, CSP, X-Content-Type-Options)
   * CORS preflight support for browser-based admin tools
@@ -2241,30 +2241,14 @@ def log_startup_summary():
 
 
 # ---------------------------------------------------------------------------
-# Graceful shutdown
+# Process entry point
 # ---------------------------------------------------------------------------
-_stop_event = asyncio.Event()
-
-
-def _handle_signal():
-    log_info("[SYS] Received shutdown signal, stopping…")
-    _stop_event.set()
-
-
 if __name__ == '__main__':
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(sig, _handle_signal)
-        except NotImplementedError:
-            # Windows does not support add_signal_handler for SIGTERM in some builds
-            pass
-
     try:
         log_startup_summary()
-        # web.run_app blocks; we wrap shutdown handling around it
+        # aiohttp's run_app owns the active event loop and installs signal
+        # handlers for SIGINT/SIGTERM. Its cleanup phase awaits app.on_cleanup,
+        # which cancels and joins all background tasks above.
         web.run_app(app, host=HOST, port=PORT, access_log=None, print=None)
         log_info("[SYS] Server stopped")
     except OSError as e:
@@ -2276,5 +2260,4 @@ if __name__ == '__main__':
             print("   and update the 'Server IP' in Figura mod settings to localhost:new_port")
             print("\nExiting...")
             sys.exit(1)
-        else:
-            raise
+        raise
