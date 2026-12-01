@@ -6,14 +6,14 @@ Optimizations for Render + reachability from Russia:
   * Health checks (/health, /api/health) for Render uptime monitoring
   * Graceful shutdown on SIGTERM/SIGINT (Render sends SIGTERM on restart)
   * SQLite WAL mode + a shared connection protected by a process-wide lock
-  * Structured JSON logging (Render captures stdout)
+  * Human-readable stdout logging + rotating file logs
   * Security headers (HSTS, X-Frame-Options, CSP, X-Content-Type-Options)
   * CORS preflight support for browser-based admin tools
   * Circuit-breaker + retry for GitHub asset sync (api.github.com may be
     unreachable from some Russian networks; falls back to cached assets)
   * Real-IP extraction behind Cloudflare / Render LB (CF-Connecting-IP)
   * Configurable upstream proxy for outbound GitHub requests (HTTPS_PROXY)
-  * TTL-cached avatar hashes and badges to reduce disk I/O
+  * Cached avatar hashes and in-memory badge state to reduce disk I/O
   * Rate-limit buckets with background cleanup (bounded memory)
   * All original endpoints + WebSocket protocol preserved for the addon
 """
@@ -182,6 +182,10 @@ except ValueError:
 # Circuit-breaker settings for GitHub asset sync (unreachable from some nets).
 ASSETS_CIRCUIT_FAIL_THRESHOLD = int(os.environ.get("ASSETS_CIRCUIT_FAIL_THRESHOLD", "5"))
 ASSETS_CIRCUIT_RESET_SECONDS = int(os.environ.get("ASSETS_CIRCUIT_RESET_SECONDS", "300"))
+if ASSETS_CIRCUIT_FAIL_THRESHOLD < 1:
+    config_errors.append("ASSETS_CIRCUIT_FAIL_THRESHOLD must be at least 1.")
+if ASSETS_CIRCUIT_RESET_SECONDS < 1:
+    config_errors.append("ASSETS_CIRCUIT_RESET_SECONDS must be at least 1.")
 
 IDENTITY_KEY = None
 IDENTITY_KEY_RAW = os.environ.get("IDENTITY_KEY", "").strip()
@@ -216,7 +220,7 @@ os.makedirs("data", exist_ok=True)
 os.makedirs(AVATAR_DIR, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Logging — structured JSON + human-readable (Render captures stdout)
+# Logging — human-readable stdout and rotating file logs
 # ---------------------------------------------------------------------------
 log_level = logging.DEBUG if DEBUG else logging.INFO
 
@@ -781,9 +785,15 @@ _assets_circuit_opened_at = None
 
 
 def _assets_circuit_open():
-    now = time.time()
-    if _assets_circuit_opened_at is not None and now - _assets_circuit_opened_at < ASSETS_CIRCUIT_RESET_SECONDS:
+    global _assets_circuit_opened_at
+    if _assets_circuit_failures < ASSETS_CIRCUIT_FAIL_THRESHOLD:
+        return False
+    if _assets_circuit_opened_at is None:
+        return False
+    if time.time() - _assets_circuit_opened_at < ASSETS_CIRCUIT_RESET_SECONDS:
         return True
+    # Allow one retry after the cooldown. A failed retry opens the circuit again.
+    _assets_circuit_opened_at = None
     return False
 
 
@@ -796,7 +806,7 @@ def _assets_circuit_record_success():
 def _assets_circuit_record_failure():
     global _assets_circuit_failures, _assets_circuit_opened_at
     _assets_circuit_failures += 1
-    if _assets_circuit_opened_at is None:
+    if _assets_circuit_failures >= ASSETS_CIRCUIT_FAIL_THRESHOLD:
         _assets_circuit_opened_at = time.time()
 
 
