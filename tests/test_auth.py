@@ -79,10 +79,13 @@ class TestAuthStatus(unittest.TestCase):
         # First query: bans -> None. Second query: users -> None.
         server.db_conn.execute.return_value.fetchone.side_effect = [None, None]
         request = MagicMock()
-        request.headers = {}
-        authed, reason = server.auth_status(request, server.canonical_uuid_for("AuthTestUser"))
+        client_uuid = server.canonical_uuid_for("AuthTestUser")
+        token = server.jwt.encode({"uuid": client_uuid, "exp": 4102444800}, server.JWT_SECRET, algorithm="HS256")
+        request = MagicMock()
+        request.headers = {"token": f"{client_uuid}:{token}"}
+        authed, reason = server.auth_status(request, client_uuid)
         self.assertFalse(authed)
-        self.assertEqual(reason, "unregistered")
+        self.assertEqual(reason, "account-unregistered")
 
     def test_auth_disabled(self):
         server.REQUIRE_AUTH = False
@@ -104,8 +107,9 @@ class TestAuthStatus(unittest.TestCase):
     def test_invalid_token(self):
         server.db_conn.execute.return_value.fetchone.side_effect = [None, (1,)]
         request = MagicMock()
-        request.headers = {"token": "invalid-token"}
-        authed, reason = server.auth_status(request, server.canonical_uuid_for("AuthTestUser"))
+        client_uuid = server.canonical_uuid_for("AuthTestUser")
+        request.headers = {"token": f"{client_uuid}:invalid-token"}
+        authed, reason = server.auth_status(request, client_uuid)
         self.assertFalse(authed)
         self.assertEqual(reason, "token-invalid")
 
