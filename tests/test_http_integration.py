@@ -121,7 +121,7 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await second.json())["type"], "error")
 
     async def test_wrong_password_is_rejected(self):
-        username = "WrongPasswordUser"
+        username = "WrongPassUser"
         client_uuid, registered = await self.register(username)
         self.assertEqual(registered.status, 200)
         response = await self.client.post(
@@ -166,7 +166,7 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server.get_real_ip(request), "198.51.100.20")
 
     async def test_authenticated_websocket_handshake(self):
-        username = "WebSocketFlowUser"
+        username = "WsFlowUser"
         client_uuid, registered = await self.register(username)
         self.assertEqual(registered.status, 200)
 
