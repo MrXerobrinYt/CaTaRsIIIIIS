@@ -49,7 +49,8 @@ os.environ.update({
     "REPORT_MAX_PER_DAY": "5",
 })
 sys.path.insert(0, _REPO_ROOT)
-os.chdir(_TEST_ROOT)
+if "server" not in sys.modules:
+    os.chdir(_TEST_ROOT)
 
 import server  # noqa: E402
 
@@ -65,7 +66,7 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         app.router.add_post("/api/auth/register", server.handle_register)
         app.router.add_post("/api/auth/login", server.handle_login)
         app.router.add_get("/ws", server.websocket_handler)
-        self.client = TestClient(TestServer(app))
+        self.client = TestClient(TestServer(app), headers={"addon-version": "1.9.5"})
         await self.client.start_server()
 
     async def asyncTearDown(self):
