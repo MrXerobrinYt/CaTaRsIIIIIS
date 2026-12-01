@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from aiohttp.test_utils import TestClient, TestServer
 from aiohttp import web
@@ -138,6 +139,29 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
             },
         )
         self.assertEqual(response.status, 400)
+
+    async def test_forwarded_ip_is_ignored_for_untrusted_remote(self):
+        request = SimpleNamespace(
+            remote="203.0.113.10",
+            headers={"X-Forwarded-For": "198.51.100.20"},
+        )
+        self.assertEqual(server.get_real_ip(request), "203.0.113.10")
+
+    async def test_forwarded_ip_is_validated_for_trusted_proxy(self):
+        request = SimpleNamespace(
+            remote="127.0.0.1",
+            headers={"X-Forwarded-For": "not-an-ip, 198.51.100.20"},
+        )
+        # Invalid first value is not accepted; the configured trusted proxy's
+        # address is used instead of trusting arbitrary header text.
+        self.assertEqual(server.get_real_ip(request), "127.0.0.1")
+
+    async def test_cloudflare_ip_header_is_used_from_trusted_proxy(self):
+        request = SimpleNamespace(
+            remote="127.0.0.1",
+            headers={"CF-Connecting-IP": "198.51.100.20"},
+        )
+        self.assertEqual(server.get_real_ip(request), "198.51.100.20")
 
 
 if __name__ == "__main__":
