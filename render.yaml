@@ -10,6 +10,7 @@ services:
     plan: free                   # free tier: 512 MB RAM, shared CPU
     buildCommand: "pip install -r requirements.txt"
     startCommand: "python server.py"
+    healthCheckPath: /health
     # Persistent disk is a PAID add-on on Render. On the free tier /data is
     # ephemeral (users & avatars reset on every deploy). See DEPLOY.md.
     # disk:
