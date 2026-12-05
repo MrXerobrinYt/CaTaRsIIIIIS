@@ -5,15 +5,15 @@ Original: https://github.com/bulbat0n/figura-unchained-backend
 Optimizations for Render + reachability from Russia:
   * Health checks (/health, /api/health) for Render uptime monitoring
   * Graceful shutdown on SIGTERM/SIGINT (Render sends SIGTERM on restart)
-  * SQLite WAL mode + connection pooling for concurrent reads/writes
-  * Structured JSON logging (Render captures stdout)
+  * SQLite WAL mode + a shared connection protected by a process-wide lock
+  * Human-readable stdout logging + rotating file logs
   * Security headers (HSTS, X-Frame-Options, CSP, X-Content-Type-Options)
   * CORS preflight support for browser-based admin tools
   * Circuit-breaker + retry for GitHub asset sync (api.github.com may be
     unreachable from some Russian networks; falls back to cached assets)
   * Real-IP extraction behind Cloudflare / Render LB (CF-Connecting-IP)
   * Configurable upstream proxy for outbound GitHub requests (HTTPS_PROXY)
-  * TTL-cached avatar hashes and badges to reduce disk I/O
+  * Cached avatar hashes and in-memory badge state to reduce disk I/O
   * Rate-limit buckets with background cleanup (bounded memory)
   * All original endpoints + WebSocket protocol preserved for the addon
 """
@@ -182,6 +182,10 @@ except ValueError:
 # Circuit-breaker settings for GitHub asset sync (unreachable from some nets).
 ASSETS_CIRCUIT_FAIL_THRESHOLD = int(os.environ.get("ASSETS_CIRCUIT_FAIL_THRESHOLD", "5"))
 ASSETS_CIRCUIT_RESET_SECONDS = int(os.environ.get("ASSETS_CIRCUIT_RESET_SECONDS", "300"))
+if ASSETS_CIRCUIT_FAIL_THRESHOLD < 1:
+    config_errors.append("ASSETS_CIRCUIT_FAIL_THRESHOLD must be at least 1.")
+if ASSETS_CIRCUIT_RESET_SECONDS < 1:
+    config_errors.append("ASSETS_CIRCUIT_RESET_SECONDS must be at least 1.")
 
 IDENTITY_KEY = None
 IDENTITY_KEY_RAW = os.environ.get("IDENTITY_KEY", "").strip()
@@ -216,7 +220,7 @@ os.makedirs("data", exist_ok=True)
 os.makedirs(AVATAR_DIR, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Logging — structured JSON + human-readable (Render captures stdout)
+# Logging — human-readable stdout and rotating file logs
 # ---------------------------------------------------------------------------
 log_level = logging.DEBUG if DEBUG else logging.INFO
 
@@ -532,13 +536,8 @@ def clean_version(raw):
 
 
 def addon_version_status(version):
-    if not version:
-        return "missing"
-    parsed = parse_addon_version(version)
-    if parsed is None:
-        return "invalid"
-    if parsed < MIN_ADDON_VERSION:
-        return "outdated"
+    # Version enforcement is intentionally disabled for this deployment.
+    # Keep accepting clients that omit addon-version or report older versions.
     return "ok"
 
 
@@ -728,27 +727,35 @@ def check_auth(request, client_uuid):
 
 
 def get_real_ip(request):
+    remote = request.remote
     try:
-        client_ip = ipaddress.ip_address(request.remote)
-    except ValueError:
-        return request.remote
+        client_ip = ipaddress.ip_address(remote)
+    except (ValueError, TypeError):
+        return remote or "unknown"
 
-    is_trusted = any(client_ip in net for net in trusted_networks)
+    if not any(client_ip in net for net in trusted_networks):
+        return str(client_ip)
 
-    if is_trusted:
-        # Cloudflare sends the real client IP in CF-Connecting-IP.
-        if CUSTOM_REAL_IP_HEADER:
-            custom_ip = request.headers.get(CUSTOM_REAL_IP_HEADER)
-            if custom_ip:
-                return custom_ip.split(',')[0].strip()
-        xff = request.headers.get("X-Forwarded-For")
-        if xff:
-            return xff.split(',')[0].strip()
-        xreal = request.headers.get("X-Real-IP")
-        if xreal:
-            return xreal.strip()
+    # Forwarded headers are only trusted from configured proxy networks.
+    # Validate the selected value before using it as a rate-limit key or log field.
+    candidates = []
+    if CUSTOM_REAL_IP_HEADER:
+        candidates.append(request.headers.get(CUSTOM_REAL_IP_HEADER))
+    candidates.extend((
+        request.headers.get("CF-Connecting-IP"),
+        request.headers.get("X-Forwarded-For"),
+        request.headers.get("X-Real-IP"),
+    ))
+    for raw in candidates:
+        if not raw:
+            continue
+        first = raw.split(",", 1)[0].strip()
+        try:
+            return str(ipaddress.ip_address(first))
+        except ValueError:
+            continue
 
-    return request.remote
+    return str(client_ip)
 
 
 # ---------------------------------------------------------------------------
@@ -761,6 +768,8 @@ subscriptions = {}
 users_with_avatars = set()
 rate_limits = {}
 hash_cache = {}
+served_profiles = {}
+SERVED_PROFILES_MAX = 100000
 ip_connections = {}
 auth_rate_limits = {}
 AUTH_PATHS = ('/api/auth/register', '/api/auth/login')
@@ -779,9 +788,15 @@ _assets_circuit_opened_at = None
 
 
 def _assets_circuit_open():
-    now = time.time()
-    if _assets_circuit_opened_at is not None and now - _assets_circuit_opened_at < ASSETS_CIRCUIT_RESET_SECONDS:
+    global _assets_circuit_opened_at
+    if _assets_circuit_failures < ASSETS_CIRCUIT_FAIL_THRESHOLD:
+        return False
+    if _assets_circuit_opened_at is None:
+        return False
+    if time.time() - _assets_circuit_opened_at < ASSETS_CIRCUIT_RESET_SECONDS:
         return True
+    # Allow one retry after the cooldown. A failed retry opens the circuit again.
+    _assets_circuit_opened_at = None
     return False
 
 
@@ -794,7 +809,7 @@ def _assets_circuit_record_success():
 def _assets_circuit_record_failure():
     global _assets_circuit_failures, _assets_circuit_opened_at
     _assets_circuit_failures += 1
-    if _assets_circuit_opened_at is None:
+    if _assets_circuit_failures >= ASSETS_CIRCUIT_FAIL_THRESHOLD:
         _assets_circuit_opened_at = time.time()
 
 
@@ -1356,20 +1371,46 @@ async def handle_login(request):
     return toast_response("logged_in", 200, status="success", token=token)
 
 
-async def handle_user_profile(request):
-    requested = os.path.basename(request.match_info['uuid']).lower()
+async def current_profile_state(requested):
     target_uuid = resolve_canonical(requested)
     file_path = os.path.join(AVATAR_DIR, f"{target_uuid}.nbt")
-    equipped = []
-
+    avatar_hash = None
     if os.path.exists(file_path):
         if target_uuid not in hash_cache:
             hash_cache[target_uuid] = await asyncio.to_thread(get_file_hash_sync, file_path)
+        avatar_hash = hash_cache[target_uuid]
+    return (target_uuid, avatar_hash, tuple(pride_badges_for(target_uuid)))
 
-        equipped.append({"owner": requested, "id": "avatar", "hash": hash_cache[target_uuid]})
+
+def remember_served_profile(request, requested, state):
+    raw_token = request.headers.get('token', '')
+    requester = raw_token.split(':')[0].strip().lower()
+    if not is_valid_uuid(requester):
+        return
+    if len(served_profiles) >= SERVED_PROFILES_MAX:
+        served_profiles.clear()
+    served_profiles[(requester, requested)] = state
+
+
+async def served_profile_is_stale(requester, requested):
+    served = served_profiles.get((requester, requested))
+    if served is None:
+        return False
+    return served != await current_profile_state(requested)
+
+
+async def handle_user_profile(request):
+    requested = os.path.basename(request.match_info['uuid']).lower()
+    state = await current_profile_state(requested)
+    target_uuid, avatar_hash, pride = state
+    equipped = []
+
+    if avatar_hash is not None:
+        equipped.append({"owner": requested, "id": "avatar", "hash": avatar_hash})
         log_debug(f"[PROFILER] Serving profile {display_name(requested)} (requested={requested} canonical_uuid={target_uuid})")
 
-    return web.json_response({"equipped": equipped, "equippedBadges": {"pride": pride_badges_for(target_uuid), "special": []}}, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+    remember_served_profile(request, requested, state)
+    return web.json_response({"equipped": equipped, "equippedBadges": {"pride": list(pride), "special": []}}, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 async def download_avatar(request):
@@ -1673,8 +1714,12 @@ async def websocket_handler(request):
                 if alias and has_avatar:
                     for watcher in list(subscriptions.get(alias, ())):
                         watcher_ws = active_connections.get(watcher)
-                        if watcher != ident and watcher_ws is not None:
-                            await safe_send(watcher_ws, b'\x02' + uuid.UUID(alias).bytes)
+                        if watcher == ident or watcher_ws is None:
+                            continue
+                        watcher_uuid = connection_info.get(watcher, {}).get("canonical_uuid")
+                        if watcher_uuid and await served_profile_is_stale(watcher_uuid, alias):
+                            if await safe_send(watcher_ws, b'\x02' + uuid.UUID(alias).bytes):
+                                log_debug(f"[EVENT-OUT] Alias registered {display_name(ident)} -> {display_name(watcher)}")
 
             async for msg in ws:
                 if msg.type == WSMsgType.BINARY:
@@ -1746,8 +1791,9 @@ async def websocket_handler(request):
                             client_subs += 1
                         log_debug(f"[WS-SUB] {display_name(ident)} -> {display_name(target_uuid)}")
 
-                        if resolve_canonical(target_uuid) in users_with_avatars:
+                        if await served_profile_is_stale(client_uuid, target_uuid):
                             await ws.send_bytes(b'\x02' + uuid.UUID(target_uuid).bytes)
+                            log_debug(f"[EVENT-OUT] Stale profile on subscribe {display_name(target_uuid)} -> {display_name(ident)}")
 
                     elif cmd == 3 and len(data) >= 17:
                         target_uuid = str(uuid.UUID(bytes=data[1:17]))
@@ -2241,30 +2287,14 @@ def log_startup_summary():
 
 
 # ---------------------------------------------------------------------------
-# Graceful shutdown
+# Process entry point
 # ---------------------------------------------------------------------------
-_stop_event = asyncio.Event()
-
-
-def _handle_signal():
-    log_info("[SYS] Received shutdown signal, stopping…")
-    _stop_event.set()
-
-
 if __name__ == '__main__':
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(sig, _handle_signal)
-        except NotImplementedError:
-            # Windows does not support add_signal_handler for SIGTERM in some builds
-            pass
-
     try:
         log_startup_summary()
-        # web.run_app blocks; we wrap shutdown handling around it
+        # aiohttp's run_app owns the active event loop and installs signal
+        # handlers for SIGINT/SIGTERM. Its cleanup phase awaits app.on_cleanup,
+        # which cancels and joins all background tasks above.
         web.run_app(app, host=HOST, port=PORT, access_log=None, print=None)
         log_info("[SYS] Server stopped")
     except OSError as e:
@@ -2276,5 +2306,4 @@ if __name__ == '__main__':
             print("   and update the 'Server IP' in Figura mod settings to localhost:new_port")
             print("\nExiting...")
             sys.exit(1)
-        else:
-            raise
+        raise
