@@ -11,6 +11,8 @@ import hmac
 import os
 import signal
 import sys
+import shutil
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -23,6 +25,7 @@ FIGURA_PORT = int(os.getenv("FIGURA_PORT", "25372"))
 PUBLIC_PORT = int(os.getenv("PORT") or os.getenv("SERVER_PORT") or "8080")
 PANEL_USER = os.getenv("PANEL_USER", "admin")
 PANEL_PASSWORD = os.getenv("PANEL_PASSWORD", "")
+STARTED_AT = time.time()
 
 HOP_HEADERS = {
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -31,31 +34,51 @@ HOP_HEADERS = {
 
 PANEL_HTML = """<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CATARSIS PANEL</title>
+<meta name="theme-color" content="#0b1220"><title>CATARSIS Control Panel</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1018;--card:#141d2a;--line:#263449;--muted:#91a2b8;--fg:#edf3fa;--blue:#6aa9f5;--green:#48c78e;--red:#ff7373}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#1c3450 0,transparent 60%),var(--bg);color:var(--fg);font:15px system-ui,Segoe UI,sans-serif}
-main{max-width:980px;margin:42px auto;padding:0 18px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
-h1{font-size:25px;margin:0;letter-spacing:.04em}.sub{color:var(--muted);margin-top:5px;font-size:13px}
-.pill{border:1px solid var(--line);border-radius:99px;padding:7px 11px;color:var(--muted);font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
-.card{background:linear-gradient(145deg,#182333,#111925);border:1px solid var(--line);border-radius:15px;padding:18px}
-.name{font-weight:650;font-size:16px}.meta{color:var(--muted);font-size:12px;margin-top:4px}
-.state{margin-top:16px;font-weight:600}.up{color:var(--green)}.down{color:var(--red)}.wait{color:#e6bd68}
-.actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
-button{border:1px solid #385273;background:#1b3049;color:#dcecff;border-radius:9px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}
-button:hover{background:#274464}.foot{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.6}
+:root{color-scheme:dark;--bg:#0b1220;--surface:#121d2d;--surface2:#172438;--line:#283b55;--text:#edf4ff;--muted:#9aabc1;--green:#43d49a;--red:#ff737d;--amber:#f4c66b;--blue:#77b7ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(850px 460px at 8% -10%,#1d3858 0,transparent 65%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+main{width:min(1180px,100%);margin:0 auto;padding:30px 22px 48px}.header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}.brand{display:flex;align-items:center;gap:14px}.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,#36d5ae,#2d88d9);display:grid;place-items:center;color:#071522;font-weight:900;font-size:19px}.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--blue);font-weight:750}.header h1{font-size:27px;line-height:1.15;margin:2px 0}.subtitle{font-size:13px;color:var(--muted)}.header-actions{display:flex;align-items:center;gap:10px}.overall{border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:12px;color:var(--muted);white-space:nowrap}.btn{border:1px solid #38577b;background:#1c3654;color:#e8f3ff;border-radius:10px;padding:9px 13px;font-weight:650;font-size:13px;cursor:pointer}.btn:hover{background:#274a70}.btn:disabled{opacity:.55;cursor:wait}
+.section-title{font-size:15px;margin:26px 0 12px;font-weight:750}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric,.service,.wide{background:linear-gradient(145deg,var(--surface2),var(--surface));border:1px solid var(--line);border-radius:15px;padding:17px;min-width:0}.metric-label{color:var(--muted);font-size:12px}.metric-value{font-size:25px;font-weight:800;letter-spacing:-.03em;margin-top:5px;overflow-wrap:anywhere}.metric-note{font-size:11px;color:var(--muted);margin-top:3px}.services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.service-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.service-name{font-weight:750;font-size:16px}.tag{border-radius:99px;padding:4px 9px;font-size:11px;font-weight:750;background:#25364c;color:var(--muted);white-space:nowrap}.tag.ok{background:#123d35;color:var(--green)}.tag.bad{background:#48252d;color:var(--red)}.tag.warn{background:#47391f;color:var(--amber)}.service-desc{color:var(--muted);font-size:12px;margin:9px 0 13px;min-height:36px}.service-details{font-size:12px;color:#c1cee0;display:grid;gap:5px}.actions{display:flex;gap:8px;margin-top:15px;flex-wrap:wrap}.wide-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:13px}.wide h3{margin:0 0 12px;font-size:14px}.kv{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #26374e;padding:9px 0;font-size:12px}.kv span:first-child{color:var(--muted)}.kv span:last-child{text-align:right;overflow-wrap:anywhere}.note{color:var(--muted);font-size:12px;line-height:1.65;margin-top:18px}.loading{color:var(--amber)}.good{color:var(--green)}.badtext{color:var(--red)}
+@media(max-width:850px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.services{grid-template-columns:1fr}.wide-grid{grid-template-columns:1fr}.service-desc{min-height:0}}
+@media(max-width:520px){main{padding:20px 13px 34px}.header{align-items:flex-start;flex-direction:column}.header-actions{width:100%;justify-content:space-between}.header h1{font-size:23px}.metric{padding:13px}.metric-value{font-size:21px}}
 </style></head><body><main>
-<div class="top"><div><h1>CATARSIS PANEL</h1><div class="sub">Single-server control · Altare</div></div><div class="pill" id="overall">Проверка...</div></div>
-<div class="grid">
-<section class="card"><div class="name">Figura Backend</div><div class="meta">Python · aiohttp · HTTP / WebSocket</div><div class="state wait" id="figura">Проверка...</div><div class="actions"><button onclick="restart('figura')">Перезапустить</button></div></section>
-<section class="card"><div class="name">Discord Bot</div><div class="meta">Временная заглушка · без подключения к Discord</div><div class="state wait" id="bot">Проверка...</div><div class="actions"><button onclick="restart('bot')">Перезапустить</button></div></section>
-<section class="card"><div class="name">Gateway / Panel</div><div class="meta">Общий публичный порт</div><div class="state up">Работает</div><div class="meta">Figura проксируется без изменения API-путей.</div></section>
-</div><div class="foot">Панель является локальным управляющим интерфейсом. Для входа используется PANEL_USER и PANEL_PASSWORD из настроек Altare. Не передавайте пароль третьим лицам.</div>
+<header class="header"><div class="brand"><div class="logo">C</div><div><div class="eyebrow">CATARSIS · CONTROL CENTER</div><h1>Панель управления</h1><div class="subtitle">Единый сервер Altare · состояние сервисов в реальном времени</div></div></div><div class="header-actions"><div class="overall" id="overall">Загрузка данных…</div><button class="btn" id="refreshBtn" onclick="refresh(true)">Обновить</button></div></header>
+<div class="section-title">Ресурсы контейнера</div>
+<div class="metrics">
+<div class="metric"><div class="metric-label">Оперативная память</div><div class="metric-value" id="ramValue">—</div><div class="metric-note" id="ramNote">Получение данных</div></div>
+<div class="metric"><div class="metric-label">Диск данных</div><div class="metric-value" id="diskValue">—</div><div class="metric-note" id="diskNote">Папка /app/data</div></div>
+<div class="metric"><div class="metric-label">Нагрузка системы</div><div class="metric-value" id="loadValue">—</div><div class="metric-note">Средняя нагрузка Linux (load average)</div></div>
+<div class="metric"><div class="metric-label">Время работы</div><div class="metric-value" id="uptimeValue">—</div><div class="metric-note">С момента запуска панели</div></div>
+</div>
+<div class="section-title">Сервисы</div>
+<div class="services">
+<section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Python · aiohttp · HTTP API и WebSocket</div><div class="service-details"><div id="figuraProcess">Процесс: —</div><div id="figuraHealth">HTTP health: —</div><div id="figuraPid">PID: —</div></div><div class="actions"><button class="btn" onclick="restart('figura')">Перезапустить Figura</button></div></section>
+<section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Временная заглушка. Реальный Discord-бот пока не подключён.</div><div class="service-details"><div id="botProcess">Процесс: —</div><div id="botPid">PID: —</div><div>Подключение к Discord: отключено</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить заглушку</button></div></section>
+<section class="service"><div class="service-head"><div class="service-name">CATARSIS Gateway</div><span class="tag ok" id="gatewayTag">Работает</span></div><div class="service-desc">Главный входящий HTTP/WebSocket шлюз</div><div class="service-details"><div>Публичный порт: <b>8080</b></div><div>Figura upstream: <b>127.0.0.1:25372</b></div><div id="gatewayHealth">Проверка: —</div></div></section>
+</div>
+<div class="section-title">Информация о системе</div>
+<div class="wide-grid">
+<section class="wide"><h3>Состояние и соединение</h3><div class="kv"><span>Проверка Figura</span><span id="checkTime">—</span></div><div class="kv"><span>HTTP-код Figura</span><span id="httpCode">—</span></div><div class="kv"><span>Папка постоянных данных</span><span>/app/data</span></div><div class="kv"><span>Автообновление ассетов</span><span>Отключено</span></div></section>
+<section class="wide"><h3>Примечание</h3><div class="service-details">Показатели RAM, диска и нагрузки относятся к текущему контейнеру. Это не квоты всей команды Altare. Статистика Altare и история деплоев здесь пока не подключены.</div></section>
+</div>
+<div class="note">Обновление данных автоматически каждые 10 секунд. Не передавайте данные входа от панели третьим лицам.</div>
 </main><script>
-async function refresh(){try{const r=await fetch('/_catarsis/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();for(const k of ['figura','bot']){const e=document.getElementById(k);e.textContent=d[k].running?'Работает':'Остановлен';e.className='state '+(d[k].running?'up':'down')}document.getElementById('overall').textContent=d.figura.running&&d.bot.running?'Сервисы активны':'Есть проблема'}catch(e){document.getElementById('overall').textContent='Нет связи'}}
-async function restart(s){if(!confirm('Перезапустить '+s+'?'))return;const r=await fetch('/_catarsis/restart/'+s,{method:'POST'});if(!r.ok)alert('Не удалось перезапустить: '+r.status);setTimeout(refresh,1200)}
-refresh();setInterval(refresh,10000);
+const el=id=>document.getElementById(id);
+function tag(id,text,state){const e=el(id);e.textContent=text;e.className='tag '+state}
+function fmtBytes(n){if(n===null||n===undefined)return 'Недоступно';const u=['Б','КБ','МБ','ГБ','ТБ'];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(i===0?0:1)+' '+u[i]}
+function fmtUptime(s){s=Math.max(0,Math.floor(s||0));const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);return (d?d+' д ':'')+(h?h+' ч ':'')+m+' мин'}
+async function refresh(manual=false){const b=el('refreshBtn');if(manual){b.disabled=true;b.textContent='Обновление…'}try{const r=await fetch('/_catarsis/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
+tag('figuraTag',d.figura.running?'Процесс запущен':'Остановлен',d.figura.running?'ok':'bad');el('figuraProcess').textContent='Процесс: '+(d.figura.running?'работает':'не работает');el('figuraPid').textContent='PID: '+(d.figura.pid??'—');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');
+tag('botTag',d.bot.running?'Процесс запущен':'Остановлен',d.bot.running?'ok':'bad');el('botProcess').textContent='Процесс: '+(d.bot.running?'работает':'не работает');el('botPid').textContent='PID: '+(d.bot.pid??'—');
+el('gatewayHealth').textContent='Проверка: '+(d.gateway?'пройдена':'ошибка');tag('gatewayTag',d.gateway?'Работает':'Проблема',d.gateway?'ok':'bad');
+el('overall').textContent=d.figura.running&&d.figura.health&&d.bot.running?'Все процессы активны':'Требуется внимание';el('overall').className='overall '+(d.figura.running&&d.figura.health&&d.bot.running?'good':'loading');
+el('ramValue').textContent=d.memory?fmtBytes(d.memory.used)+' / '+fmtBytes(d.memory.total):'Недоступно';el('ramNote').textContent=d.memory?'Использовано '+d.memory.percent+'%':'Нет данных /proc/meminfo';
+el('diskValue').textContent=d.disk?fmtBytes(d.disk.used)+' / '+fmtBytes(d.disk.total):'Недоступно';el('diskNote').textContent=d.disk?'Свободно '+fmtBytes(d.disk.free):'Не удалось прочитать папку данных';
+el('loadValue').textContent=d.load?d.load.join(' · '):'Недоступно';el('uptimeValue').textContent=fmtUptime(d.uptime);el('checkTime').textContent=new Date().toLocaleTimeString();el('httpCode').textContent=d.figura.http_status??'Нет ответа';
+}catch(e){el('overall').textContent='Ошибка получения статуса';el('overall').className='overall badtext'}finally{if(manual){b.disabled=false;b.textContent='Обновить'}}}
+async function restart(s){if(!confirm('Перезапустить '+s+'?'))return;try{const r=await fetch('/_catarsis/restart/'+s,{method:'POST'});if(!r.ok)throw Error('HTTP '+r.status);alert('Команда перезапуска отправлена.');setTimeout(()=>refresh(),1500)}catch(e){alert('Не удалось перезапустить: '+e.message)}}
+refresh();setInterval(()=>refresh(),10000);
 </script></body></html>"""
 
 
@@ -160,6 +183,44 @@ async def status(request: web.Request):
             "running": proc is not None and proc.returncode is None,
             "pid": proc.pid if proc is not None and proc.returncode is None else None,
         }
+    try:
+        async with request.app["session"].get(
+            f"http://127.0.0.1:{FIGURA_PORT}/health",
+            timeout=ClientTimeout(total=3),
+        ) as response:
+            result["figura"]["health"] = response.status == 200
+            result["figura"]["http_status"] = response.status
+    except Exception:
+        result["figura"]["health"] = False
+        result["figura"]["http_status"] = None
+    try:
+        mem = {}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            key, value = line.split(":", 1)
+            mem[key] = int(value.strip().split()[0]) * 1024
+        total = mem.get("MemTotal")
+        available = mem.get("MemAvailable")
+        if total and available is not None:
+            used = total - available
+            result["memory"] = {
+                "total": total, "used": used,
+                "percent": round(used * 100 / total, 1),
+            }
+    except Exception:
+        result["memory"] = None
+    try:
+        usage = shutil.disk_usage(DATA_DIR)
+        result["disk"] = {
+            "total": usage.total, "used": usage.used, "free": usage.free,
+        }
+    except Exception:
+        result["disk"] = None
+    try:
+        result["load"] = [round(x, 2) for x in os.getloadavg()]
+    except (AttributeError, OSError):
+        result["load"] = None
+    result["uptime"] = int(time.time() - STARTED_AT)
+    result["gateway"] = True
     return web.json_response(result)
 
 
