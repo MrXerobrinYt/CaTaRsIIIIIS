@@ -91,14 +91,12 @@ class TestAddonVersionStatus(unittest.TestCase):
         self.assertEqual(server.addon_version_status("1.9.3"), "ok")
         self.assertEqual(server.addon_version_status("2.0.0"), "ok")
 
-    def test_outdated(self):
-        self.assertEqual(server.addon_version_status("1.9.2"), "outdated")
-        self.assertEqual(server.addon_version_status("1.0.0"), "outdated")
-
-    def test_missing_invalid(self):
-        self.assertEqual(server.addon_version_status(""), "missing")
-        self.assertEqual(server.addon_version_status("none"), "invalid")
-        self.assertEqual(server.addon_version_status(None), "missing")
+    def test_version_enforcement_is_disabled(self):
+        self.assertEqual(server.addon_version_status("1.9.2"), "ok")
+        self.assertEqual(server.addon_version_status("1.0.0"), "ok")
+        self.assertEqual(server.addon_version_status(""), "ok")
+        self.assertEqual(server.addon_version_status("none"), "ok")
+        self.assertEqual(server.addon_version_status(None), "ok")
 
 
 class TestGzipValidator(unittest.TestCase):
