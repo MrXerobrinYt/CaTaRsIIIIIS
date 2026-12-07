@@ -1,118 +1,68 @@
-# CATARSIS — one-server Altare deployment
+# CATARSIS — Altare gateway with remote Figura on Render
 
-This directory contains the single-server deployment entry point for the CATARSIS
-stack. The intended layout is one Altare server, one public TCP port, and one
-Python supervisor/gateway process tree.
+Altare hosts only the CATARSIS panel, HTTP/WebSocket gateway, and the temporary
+Discord bot placeholder. **The Figura backend process and its source code are
+not included in the Altare Docker image.**
 
-## Included services
+## Services on Altare
 
-- Existing Figura Unchained backend from the repository root (`server.py`).
-- Temporary Discord bot placeholder (`bot_placeholder.py`). It does not log in
-  to Discord and does not need a token.
-- CATARSIS control panel served by the gateway at `/`.
-- Figura HTTP API and WebSocket traffic proxied without changing their paths.
+- CATARSIS control panel at `/`.
+- HTTP and WebSocket reverse proxy to the remote Figura service.
+- Temporary Discord bot placeholder (does not connect to Discord).
 
-Arch Family is deliberately not included.
+## Figura on Render
 
-## Routing
+1. Create a Render Blueprint from this repository and choose branch
+   `feature/figura-render`.
+2. The root `render.yaml` creates `figura-unchained-backend` in Frankfurt.
+3. Wait until Render reports the service as Live.
+4. Verify `https://<service-name>.onrender.com/health` returns HTTP 200
+   and JSON containing `"status": "ok"`.
+5. Copy the service URL without a trailing slash.
 
-- `/` — CATARSIS Panel (HTTP Basic Auth).
-- `/_catarsis/status` — local process status (panel authentication required).
-- `/_catarsis/restart/figura` — restart Figura (panel authentication required).
-- `/_catarsis/restart/bot` — restart the placeholder bot (panel authentication required).
-- `/api/*`, `/assets/*`, `/ws`, `/health` — proxied to the existing Figura backend.
-- `/_catarsis/health` — gateway health check for Altare.
+## Altare configuration
 
-The gateway listens on Altare's allocated public port. Figura listens only on
-127.0.0.1:25372. This preserves Figura's original request paths and WebSocket
-endpoint; do not prefix its API with `/figura`.
+Set these variables in the Altare app:
 
-## Altare settings
+- `FIGURA_BACKEND_URL` — required; for example
+  `https://figura-unchained-backend.onrender.com`.
+- `PANEL_USER` — panel login.
+- `PANEL_PASSWORD` — a long unique password; never commit it to GitHub.
+- `BOT_SERVER_NAME` — optional label shown in the panel.
 
-Build and deploy this as **one Altare Docker App** in Frankfurt. The GitHub
-Actions workflow publishes the image to GitHub Container Registry when the
-deployment branch changes.
+The gateway listens on the app's allocated port (default `8080`). No separate
+Figura port is required on Altare. After setting the variables, redeploy the
+Altare app using the image built from this branch.
 
-Image:
-```
-ghcr.io/<lowercase-github-owner>/catarsis-altare:latest
-```
+In Figura Cloud IP, use the public CATARSIS domain without an explicit port.
+The gateway forwards Figura HTTP and WebSocket requests to Render.
 
-After the first successful GitHub Actions build, make the
-`catarsis-altare` package public in GitHub Packages, or configure a private
-registry credential in Altare.
+## Panel monitoring
 
-Altare Docker App settings:
+The panel checks Render's `/health` endpoint and displays the remote backend
+address, HTTP status, and availability. A successful health check confirms
+HTTP reachability only; it does not by itself prove a successful Minecraft
+WebSocket session. Use the WebSocket diagnostics in `/_catarsis/status` to
+inspect client connection attempts.
 
-- Port: `8080`.
-- Enable **Update automatically** after the first image is published so new
-  images are picked up from GHCR.
-- Data folder: `/app/data` (this is essential for Figura SQLite, signing
-  secret, logs and avatars to survive image updates).
-- Start command: leave the image default, or set
-  `python deploy/altare-one-server/app.py`.
-- Primary public port: the one allocated by Altare; no second public port is
-  needed.
-- Region: Frankfurt.
-- Resources: start with the full free pool assigned to this one app
-  (6 GB RAM, 150% CPU, 10 GB disk).
+The remote Figura process must be restarted from the Render dashboard. The
+Altare panel cannot restart a process running on Render.
 
-The gateway listens on `PORT` when supplied and otherwise on `8080`.
-The Figura backend stays private on `127.0.0.1:25372`.
+## Free Render limitations
 
-Set these environment variables in Altare:
+Render's free web service can sleep after inactivity, so the first connection
+after idle time may take a while or time out. Its local filesystem is
+ephemeral. User database, signing secret, and avatars can be lost on redeploy
+or restart. This deployment is for connectivity testing; do not use it as
+permanent storage for production user data without adding persistent storage
+or an external database.
 
-- `PANEL_USER` — panel login, for example `admin`.
-- `PANEL_PASSWORD` — a long unique password. Do not commit it to GitHub.
-- `FIGURA_PORT` — optional; defaults to `25372`.
-- `ASSETS_UPDATE_INTERVAL_HOURS` — recommended `0` initially to avoid
-  depending on outbound GitHub asset sync during first boot.
+## Altare image
 
-All other Figura settings are loaded from the repository's `.env.example`
-defaults and can be overridden with Altare environment variables.
+The Dockerfile copies only:
+- `deploy/altare-one-server/app.py`
+- `deploy/altare-one-server/bot_placeholder.py`
+- `deploy/altare-one-server/requirements.txt`
 
-## Persistence warning
-
-Figura stores SQLite at `data/users.db`, signing material at `data/.jwt_secret`,
-and avatars under `data/avatars`. The Docker App's persistent data folder must be set to `/app/data`. Before
-deploying updates, take an Altare backup/snapshot. Never change or remove the
-data-folder setting and never wipe `/app/data`.
-
-## Current limitations
-
-The panel is an initial local control panel, not yet connected to the Altare
-management API. It can show local process status and restart Figura or the
-placeholder bot. Altare resource graphs, deploy history, GitHub deployment
-controls, and real bot commands are later stages.
-
-The placeholder bot is intentionally inert. Replace it with the real bot only
-after its repository and required environment variables are supplied.
-
-## Separate Figura backend on Render
-
-This branch supports running Figura independently on Render while the CATARSIS
-panel and gateway remain on Altare.
-
-1. In Render, create a Blueprint from this repository and select branch
-   `feature/figura-render`. The root `render.yaml` creates the
-   `figura-unchained-backend` web service in Frankfurt.
-2. Wait until Render reports the service as Live. Check its
-   `https://<service-name>.onrender.com/health` endpoint; it must return
-   HTTP 200 and JSON with `status: ok`.
-3. In the Altare CATARSIS app, add the environment variable
-   `FIGURA_BACKEND_URL=https://<service-name>.onrender.com`. Do not add a
-   trailing slash and do not include a port.
-4. Redeploy the CATARSIS app on Altare. Its panel will then check the remote
-   Render backend and proxy Figura HTTP and WebSocket traffic to it.
-5. In Figura Cloud IP, use the public CATARSIS domain (without a port), so
-   requests enter the Altare gateway and are forwarded to Render.
-
-When `FIGURA_BACKEND_URL` is set, the local Figura process is not started.
-The panel displays Render health and address; remote restarts must be done
-from the Render dashboard. The Discord placeholder remains on Altare.
-
-Important: Render's free web service sleeps after inactivity and its local
-filesystem is ephemeral. This setup is for connectivity testing; SQLite users,
-avatars and signing data can be lost on redeploy/restart unless a persistent
-disk or external database is configured. Do not migrate production data to
-this free service.
+It deliberately does not copy `server.py`, Figura modules, `.env.example`,
+or the root backend requirements into the Altare image.
