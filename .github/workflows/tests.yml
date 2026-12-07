@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - chore/figura-backend-modernization
+      - feature/figura-render
   pull_request:
     branches:
       - main
