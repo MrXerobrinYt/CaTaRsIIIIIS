@@ -38,9 +38,15 @@ Image:
 ghcr.io/<lowercase-github-owner>/catarsis-altare:latest
 ```
 
+After the first successful GitHub Actions build, make the
+`catarsis-altare` package public in GitHub Packages, or configure a private
+registry credential in Altare.
+
 Altare Docker App settings:
 
 - Port: `8080`.
+- Enable **Update automatically** after the first image is published so new
+  images are picked up from GHCR.
 - Data folder: `/app/data` (this is essential for Figura SQLite, signing
   secret, logs and avatars to survive image updates).
 - Start command: leave the image default, or set
