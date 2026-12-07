@@ -7,10 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt /app/requirements.txt
+COPY deploy/altare-one-server/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
-COPY . /app
+# Only the gateway and its bot placeholder are copied to Altare.
+# Figura backend source (server.py and its modules) is intentionally excluded.
+COPY deploy/altare-one-server/app.py /app/deploy/altare-one-server/app.py
+COPY deploy/altare-one-server/bot_placeholder.py /app/deploy/altare-one-server/bot_placeholder.py
 
 EXPOSE 8080
 CMD ["python", "deploy/altare-one-server/app.py"]
