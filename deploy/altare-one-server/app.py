@@ -18,7 +18,7 @@ from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = Path(os.getenv("CATARSIS_DATA_DIR", str(ROOT / "data"))).resolve()
+DATA_DIR = (ROOT / "data").resolve()
 FIGURA_PORT = int(os.getenv("FIGURA_PORT", "25372"))
 PUBLIC_PORT = int(os.getenv("PORT") or os.getenv("SERVER_PORT") or "8080")
 PANEL_USER = os.getenv("PANEL_USER", "admin")
