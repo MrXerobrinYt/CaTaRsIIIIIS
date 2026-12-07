@@ -17,10 +17,8 @@ from pathlib import Path
 from typing import Optional
 
 from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
-from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = (ROOT / "data").resolve()
 FIGURA_BACKEND_URL = os.getenv("FIGURA_BACKEND_URL", "").strip().rstrip("/")
 PUBLIC_PORT = int(os.getenv("PORT") or os.getenv("SERVER_PORT") or "8080")
 PANEL_USER = os.getenv("PANEL_USER", "admin")
