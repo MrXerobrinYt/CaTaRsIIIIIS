@@ -358,6 +358,11 @@ async def figura_proxy(request: web.Request):
 
 def create_app() -> web.Application:
     app = web.Application(middlewares=[panel_auth_middleware], client_max_size=17 * 1024 * 1024)
+    app["ws_diag"] = {
+        "attempts": 0, "state": "not_tested",
+        "path": None, "protocols": [], "error": None,
+        "updated_at": None,
+    }
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     app.router.add_get("/", panel)
