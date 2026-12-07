@@ -29,14 +29,30 @@ endpoint; do not prefix its API with `/figura`.
 
 ## Altare settings
 
-Use one Python 3.11 server in Frankfurt. Set its startup command to:
+Build and deploy this as **one Altare Docker App** in Frankfurt. The GitHub
+Actions workflow publishes the image to GitHub Container Registry when the
+deployment branch changes.
 
-```bash
-python deploy/altare-one-server/app.py
+Image:
+```
+ghcr.io/<lowercase-github-owner>/catarsis-altare:latest
 ```
 
-The process must listen on `0.0.0.0` and the port Altare allocates. The entry
-point accepts either `PORT` (App Hosting) or `SERVER_PORT` (server template).
+Altare Docker App settings:
+
+- Port: `8080`.
+- Data folder: `/app/data` (this is essential for Figura SQLite, signing
+  secret, logs and avatars to survive image updates).
+- Start command: leave the image default, or set
+  `python deploy/altare-one-server/app.py`.
+- Primary public port: the one allocated by Altare; no second public port is
+  needed.
+- Region: Frankfurt.
+- Resources: start with the full free pool assigned to this one app
+  (6 GB RAM, 150% CPU, 10 GB disk).
+
+The gateway listens on `PORT` when supplied and otherwise on `8080`.
+The Figura backend stays private on `127.0.0.1:25372`.
 
 Set these environment variables in Altare:
 
@@ -52,9 +68,9 @@ defaults and can be overridden with Altare environment variables.
 ## Persistence warning
 
 Figura stores SQLite at `data/users.db`, signing material at `data/.jwt_secret`,
-and avatars under `data/avatars`. The repository-root `data` folder must survive restarts and code updates. Before deploying updates, take an Altare
-backup/snapshot and verify the data directory is persistent for the selected
-Altare server type. Never wipe `data` during deployment.
+and avatars under `data/avatars`. The Docker App's persistent data folder must be set to `/app/data`. Before
+deploying updates, take an Altare backup/snapshot. Never change or remove the
+data-folder setting and never wipe `/app/data`.
 
 ## Current limitations
 
