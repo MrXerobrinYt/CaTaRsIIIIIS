@@ -7,11 +7,7 @@ on:
       - feature/figura-render
     paths:
       - "deploy/altare-one-server/**"
-      - "server.py"
-      - "requirements.txt"
-      - "legacy.py"
-      - "toasts.py"
-      - ".env.example"
+      - "deploy/altare-one-server/requirements.txt"
       - ".github/workflows/catarsis-altare-image.yml"
   workflow_dispatch:
 
