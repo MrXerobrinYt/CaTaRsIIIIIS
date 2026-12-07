@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import hmac
+import html
 import os
 import signal
 import sys
@@ -24,6 +25,7 @@ FIGURA_PORT = int(os.getenv("FIGURA_PORT", "25372"))
 PUBLIC_PORT = int(os.getenv("PORT") or os.getenv("SERVER_PORT") or "8080")
 PANEL_USER = os.getenv("PANEL_USER", "admin")
 PANEL_PASSWORD = os.getenv("PANEL_PASSWORD", "")
+BOT_SERVER_NAME = os.getenv("BOT_SERVER_NAME", "Altare · Amsterdam")
 
 HOP_HEADERS = {
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -45,7 +47,7 @@ main{width:min(1180px,100%);margin:0 auto;padding:30px 22px 48px}.header{display
 <div class="section-title">Состояние компонентов</div>
 <div class="services">
 <section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Отдельный статус backend · Python · aiohttp · HTTP API и WebSocket</div><div class="service-details"><div class="service-location"><span>Рабочий адрес</span><a id="figuraAddress" href="#" target="_blank" rel="noopener">Определяется…</a></div><div id="figuraProcess">Процесс: —</div><div id="figuraPid">PID процесса: —</div><div id="figuraHealth">HTTP health: —</div><div id="figuraHttp">HTTP-код: —</div><div id="figuraChecked">Последняя проверка: —</div><div>Внутренний адрес: 127.0.0.1:25372</div></div><div class="actions"><button class="btn" onclick="restart('figura')">Перезапустить Figura</button></div></section>
-<section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Отдельный статус Discord-компонента. Сейчас используется временная заглушка.</div><div class="service-details"><div class="service-location"><span>Сервер размещения</span><b id="botServer">Altare · Amsterdam</b></div><div id="botProcess">Процесс: —</div><div id="botPid">PID процесса: —</div><div>Режим: заглушка</div><div>Подключение к Discord: отключено</div><div>Токен: не требуется</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить заглушку</button></div></section>
+<section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Отдельный статус Discord-компонента. Сейчас используется временная заглушка.</div><div class="service-details"><div class="service-location"><span>Сервер размещения</span><b id="botServer">__BOT_SERVER_NAME__</b></div><div id="botProcess">Процесс: —</div><div id="botPid">PID процесса: —</div><div>Режим: заглушка</div><div>Подключение к Discord: отключено</div><div>Токен: не требуется</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить заглушку</button></div></section>
 <section class="service"><div class="service-head"><div class="service-name">CATARSIS Gateway</div><span class="tag ok" id="gatewayTag">Работает</span></div><div class="service-desc">Отдельный статус входящего HTTP/WebSocket шлюза.</div><div class="service-details"><div id="gatewayHealth">Проверка шлюза: —</div><div>Публичный порт приложения: 8080</div><div>Figura upstream: 127.0.0.1:25372</div><div>Панель: доступна после авторизации</div></div></section>
 <section class="service"><div class="service-head"><div class="service-name">Хранилище Figura</div><span class="tag ok">Настроено</span></div><div class="service-desc">Постоянные данные backend, отдельно от состояния процессов.</div><div class="service-details"><div>Папка: /app/data</div><div>База пользователей: data/users.db</div><div>Секрет подписи: data/.jwt_secret</div><div>Аватары: data/avatars</div><div>Автообновление ассетов: отключено</div></div></section>
 </div>
@@ -151,7 +153,8 @@ async def on_cleanup(app: web.Application):
 
 
 async def panel(request: web.Request):
-    return web.Response(text=PANEL_HTML, content_type="text/html")
+    page = PANEL_HTML.replace("__BOT_SERVER_NAME__", html.escape(BOT_SERVER_NAME))
+    return web.Response(text=page, content_type="text/html")
 
 
 async def health(request: web.Request):
