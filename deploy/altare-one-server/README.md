@@ -42,7 +42,6 @@ Set these environment variables in Altare:
 
 - `PANEL_USER` — panel login, for example `admin`.
 - `PANEL_PASSWORD` — a long unique password. Do not commit it to GitHub.
-- `CATARSIS_DATA_DIR` — optional; defaults to the repository's `data` folder.
 - `FIGURA_PORT` — optional; defaults to `25372`.
 - `ASSETS_UPDATE_INTERVAL_HOURS` — recommended `0` initially to avoid
   depending on outbound GitHub asset sync during first boot.
@@ -53,8 +52,7 @@ defaults and can be overridden with Altare environment variables.
 ## Persistence warning
 
 Figura stores SQLite at `data/users.db`, signing material at `data/.jwt_secret`,
-and avatars under `data/avatars`. The working directory and `data` folder must
-survive restarts and code updates. Before deploying updates, take an Altare
+and avatars under `data/avatars`. The repository-root `data` folder must survive restarts and code updates. Before deploying updates, take an Altare
 backup/snapshot and verify the data directory is persistent for the selected
 Altare server type. Never wipe `data` during deployment.
 
