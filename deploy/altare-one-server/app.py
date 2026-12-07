@@ -46,18 +46,18 @@ main{width:min(1180px,100%);margin:0 auto;padding:30px 22px 48px}.header{display
 <header class="header"><div class="brand"><div class="logo">C</div><div><div class="eyebrow">CATARSIS · CONTROL CENTER</div><h1>Панель управления</h1><div class="subtitle">Единый сервер Altare · состояние сервисов в реальном времени</div></div></div><div class="header-actions"><div class="overall" id="overall">Загрузка данных…</div><button class="btn" id="refreshBtn" onclick="refresh(true)">Обновить</button></div></header>
 <div class="section-title">Состояние компонентов</div>
 <div class="services">
-<section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Отдельный статус backend · Python · aiohttp · HTTP API и WebSocket</div><div class="service-details"><div class="service-location"><span>Рабочий адрес</span><a id="figuraAddress" href="#" target="_blank" rel="noopener">Определяется…</a></div><div id="figuraProcess">Процесс: —</div><div id="figuraPid">PID процесса: —</div><div id="figuraHealth">HTTP health: —</div><div id="figuraHttp">HTTP-код: —</div><div id="figuraChecked">Последняя проверка: —</div><div>Внутренний адрес: 127.0.0.1:25372</div></div><div class="actions"><button class="btn" onclick="restart('figura')">Перезапустить Figura</button></div></section>
+<section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Отдельный статус backend · Python · aiohttp · HTTP API и WebSocket</div><div class="service-details"><div class="service-location"><span>Рабочий адрес</span><a id="figuraAddress" href="#" target="_blank" rel="noopener">Определяется…</a></div><div id="figuraProcess">Процесс: —</div><div id="figuraPid">PID процесса: —</div><div id="figuraHealth">HTTP health: —</div><div id="figuraHttp">HTTP-код: —</div><div id="figuraChecked">Последняя проверка: —</div><div id="figuraInternal">Внутренний адрес: —</div></div><div class="actions"><button class="btn" onclick="restart('figura')">Перезапустить Figura</button></div></section>
 <section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Отдельный статус Discord-компонента. Сейчас используется временная заглушка.</div><div class="service-details"><div class="service-location"><span>Сервер размещения</span><b id="botServer">__BOT_SERVER_NAME__</b></div><div id="botProcess">Процесс: —</div><div id="botPid">PID процесса: —</div><div>Режим: заглушка</div><div>Подключение к Discord: отключено</div><div>Токен: не требуется</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить заглушку</button></div></section>
-<section class="service"><div class="service-head"><div class="service-name">CATARSIS Gateway</div><span class="tag ok" id="gatewayTag">Работает</span></div><div class="service-desc">Отдельный статус входящего HTTP/WebSocket шлюза.</div><div class="service-details"><div id="gatewayHealth">Проверка шлюза: —</div><div>Публичный порт приложения: 8080</div><div>Figura upstream: 127.0.0.1:25372</div><div>Панель: доступна после авторизации</div></div></section>
+<section class="service"><div class="service-head"><div class="service-name">CATARSIS Gateway</div><span class="tag ok" id="gatewayTag">Работает</span></div><div class="service-desc">Отдельный статус входящего HTTP/WebSocket шлюза.</div><div class="service-details"><div id="gatewayHealth">Проверка шлюза: —</div><div id="gatewayPort">Публичный порт приложения: —</div><div>Figura upstream: 127.0.0.1:25372</div><div>Панель: доступна после авторизации</div></div></section>
 <section class="service"><div class="service-head"><div class="service-name">Хранилище Figura</div><span class="tag ok">Настроено</span></div><div class="service-desc">Постоянные данные backend, отдельно от состояния процессов.</div><div class="service-details"><div>Папка: /app/data</div><div>База пользователей: data/users.db</div><div>Секрет подписи: data/.jwt_secret</div><div>Аватары: data/avatars</div><div>Автообновление ассетов: отключено</div></div></section>
 </div>
 <div class="note">Статус и техническая информация показаны отдельно для каждого компонента. Автоматическое обновление статусов — каждые 10 секунд.</div>
 </main><script>
 const el=id=>document.getElementById(id);
-const publicAddress=location.origin;const figuraAddress=el('figuraAddress');figuraAddress.textContent=publicAddress;figuraAddress.href=publicAddress;
+const publicAddress=location.host;const figuraAddress=el('figuraAddress');figuraAddress.textContent=publicAddress;figuraAddress.href=location.origin;
 function tag(id,text,state){const e=el(id);e.textContent=text;e.className='tag '+state}
 async function refresh(manual=false){const b=el('refreshBtn');if(manual){b.disabled=true;b.textContent='Обновление…'}try{const r=await fetch('/_catarsis/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
-tag('figuraTag',d.figura.running?'Процесс запущен':'Остановлен',d.figura.running?'ok':'bad');el('figuraProcess').textContent='Процесс: '+(d.figura.running?'работает':'не работает');el('figuraPid').textContent='PID: '+(d.figura.pid??'—');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
+el('figuraInternal').textContent='Внутренний адрес: 127.0.0.1:'+d.figura.port;el('gatewayPort').textContent='Публичный порт приложения: '+d.gateway_port;tag('figuraTag',d.figura.running?'Процесс запущен':'Остановлен',d.figura.running?'ok':'bad');el('figuraProcess').textContent='Процесс: '+(d.figura.running?'работает':'не работает');el('figuraPid').textContent='PID: '+(d.figura.pid??'—');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
 tag('botTag',d.bot.running?'Процесс запущен':'Остановлен',d.bot.running?'ok':'bad');el('botProcess').textContent='Процесс: '+(d.bot.running?'работает':'не работает');el('botPid').textContent='PID: '+(d.bot.pid??'—');
 el('gatewayHealth').textContent='Проверка шлюза: '+(d.gateway?'пройдена':'ошибка');tag('gatewayTag',d.gateway?'Работает':'Проблема',d.gateway?'ok':'bad');
 el('overall').textContent=d.figura.running&&d.figura.health&&d.bot.running?'Все компоненты активны':'Требуется внимание';el('overall').className='overall '+(d.figura.running&&d.figura.health&&d.bot.running?'good':'loading');
@@ -168,6 +168,7 @@ async def status(request: web.Request):
         result["figura" if name == "backend" else "bot"] = {
             "running": proc is not None and proc.returncode is None,
             "pid": proc.pid if proc is not None and proc.returncode is None else None,
+            "port": FIGURA_PORT if name == "backend" else None,
         }
     try:
         async with request.app["session"].get(
@@ -180,6 +181,7 @@ async def status(request: web.Request):
         result["figura"]["health"] = False
         result["figura"]["http_status"] = None
     result["gateway"] = True
+    result["gateway_port"] = PUBLIC_PORT
     return web.json_response(result)
 
 
