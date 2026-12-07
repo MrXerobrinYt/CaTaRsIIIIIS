@@ -21,7 +21,6 @@ from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = (ROOT / "data").resolve()
-FIGURA_PORT = int(os.getenv("FIGURA_PORT", "25372"))
 FIGURA_BACKEND_URL = os.getenv("FIGURA_BACKEND_URL", "").strip().rstrip("/")
 PUBLIC_PORT = int(os.getenv("PORT") or os.getenv("SERVER_PORT") or "8080")
 PANEL_USER = os.getenv("PANEL_USER", "admin")
@@ -47,7 +46,7 @@ main{width:min(1180px,100%);margin:0 auto;padding:30px 22px 48px}.header{display
 <header class="header"><div class="brand"><div class="logo">C</div><div><div class="eyebrow">CATARSIS · CONTROL CENTER</div><h1>Панель управления</h1><div class="subtitle">Единый сервер Altare · состояние сервисов в реальном времени</div></div></div><div class="header-actions"><div class="overall" id="overall">Загрузка данных…</div><button class="btn" id="refreshBtn" onclick="refresh(true)">Обновить</button></div></header>
 <div class="section-title">Состояние компонентов</div>
 <div class="services">
-<section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Отдельный статус backend · Python · aiohttp · HTTP API и WebSocket</div><div class="service-details"><div class="service-location"><span>Рабочий адрес</span><a id="figuraAddress" href="#" target="_blank" rel="noopener">Определяется…</a></div><div id="figuraProcess">Процесс: —</div><div id="figuraPid">PID процесса: —</div><div id="figuraHealth">HTTP health: —</div><div id="figuraHttp">HTTP-код: —</div><div id="figuraChecked">Последняя проверка: —</div><div id="figuraInternal">Внутренний адрес: —</div></div><div class="actions"><button class="btn" id="figuraRestart" onclick="restart('figura')">Перезапустить Figura</button></div></section>
+<section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Удалённый Figura Backend на Render · HTTP API и WebSocket</div><div class="service-details"><div class="service-location"><span>Рабочий адрес</span><a id="figuraAddress" href="#" target="_blank" rel="noopener">Определяется…</a></div><div id="figuraProcess">Размещение: Render</div><div id="figuraPid">Локальный процесс: отсутствует</div><div id="figuraHealth">HTTP health: —</div><div id="figuraHttp">HTTP-код: —</div><div id="figuraChecked">Последняя проверка: —</div><div id="figuraInternal">Внутренний адрес: —</div></div><div class="actions"><span class="muted">Управление перезапуском: Render Dashboard</span></div></section>
 <section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Отдельный статус Discord-компонента. Сейчас используется временная заглушка.</div><div class="service-details"><div class="service-location"><span>Сервер размещения</span><b id="botServer">__BOT_SERVER_NAME__</b></div><div id="botProcess">Процесс: —</div><div id="botPid">PID процесса: —</div><div>Режим: заглушка</div><div>Подключение к Discord: отключено</div><div>Токен: не требуется</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить заглушку</button></div></section>
 <section class="service"><div class="service-head"><div class="service-name">CATARSIS Gateway</div><span class="tag ok" id="gatewayTag">Работает</span></div><div class="service-desc">Отдельный статус входящего HTTP/WebSocket шлюза.</div><div class="service-details"><div id="gatewayHealth">Проверка шлюза: —</div><div id="gatewayPort">Публичный порт приложения: —</div><div id="figuraUpstream">Figura upstream: —</div><div>Панель: доступна после авторизации</div></div></section>
 <section class="service"><div class="service-head"><div class="service-name">Хранилище Figura</div><span class="tag ok">Настроено</span></div><div class="service-desc">База пользователей, секрет подписи и аватары Figura.</div><div class="service-details"><div>Папка: /app/data</div><div>База пользователей: data/users.db</div><div>Секрет подписи: data/.jwt_secret</div><div>Аватары: data/avatars</div><div>Автообновление ассетов: отключено</div><div id="storageMode">Режим хранилища: локальное хранилище Altare</div></div></section>
@@ -58,7 +57,7 @@ const el=id=>document.getElementById(id);
 const figuraAddress=el('figuraAddress');figuraAddress.textContent=location.host;figuraAddress.href=location.origin;
 function tag(id,text,state){const e=el(id);e.textContent=text;e.className='tag '+state}
 async function refresh(manual=false){const b=el('refreshBtn');if(manual){b.disabled=true;b.textContent='Обновление…'}try{const r=await fetch('/_catarsis/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
-el('figuraInternal').textContent=d.figura.remote?'Режим: удалённый Render backend':'Backend слушает: 0.0.0.0:'+d.figura.port;el('figuraUpstream').textContent='Figura upstream: '+(d.figura.remote?d.figura.address:('127.0.0.1:'+d.figura.port));el('gatewayPort').textContent='Публичный порт приложения: '+d.gateway_port;tag('figuraTag',d.figura.health?'Backend доступен':(d.figura.http_status?'Ошибка HTTP '+d.figura.http_status:'Backend недоступен'),d.figura.health?'ok':'bad');el('figuraProcess').textContent=d.figura.remote?'Размещение: Render':('Процесс: '+(d.figura.running?'работает':'не работает'));el('figuraPid').textContent=d.figura.remote?'PID: управляется Render':('PID: '+(d.figura.pid??'—'));el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');if(d.figura.remote){el('storageMode').textContent='Режим хранилища: Render Free — временная файловая система';}else{el('storageMode').textContent='Режим хранилища: локальное хранилище Altare';}el('figuraRestart').disabled=!!d.figura.remote;el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
+el('figuraInternal').textContent='Локальный Figura Backend на Altare отсутствует';el('figuraUpstream').textContent='Render upstream: '+(d.figura.address||'не настроен');el('gatewayPort').textContent='Публичный порт приложения: '+d.gateway_port;tag('figuraTag',d.figura.health?'Backend доступен':(d.figura.http_status?'Ошибка HTTP '+d.figura.http_status:'Backend недоступен'),d.figura.health?'ok':'bad');el('figuraProcess').textContent='Размещение: Render';el('figuraPid').textContent='Локальный процесс: отсутствует';el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('storageMode').textContent='Хранилище Figura находится на Render';el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
 tag('botTag',d.bot.running?'Процесс запущен':'Остановлен',d.bot.running?'ok':'bad');el('botProcess').textContent='Процесс: '+(d.bot.running?'работает':'не работает');el('botPid').textContent='PID: '+(d.bot.pid??'—');
 el('gatewayHealth').textContent='Проверка шлюза: '+(d.gateway?'пройдена':'ошибка');tag('gatewayTag',d.gateway?'Работает':'Проблема',d.gateway?'ok':'bad');
 el('overall').textContent=d.figura.health&&d.bot.running?'Все компоненты активны':'Требуется внимание';el('overall').className='overall '+(d.figura.health&&d.bot.running?'good':'loading');
@@ -94,29 +93,6 @@ async def panel_auth_middleware(request: web.Request, handler):
     return await handler(request)
 
 
-def child_env() -> dict[str, str]:
-    env = os.environ.copy()
-    defaults = dotenv_values(ROOT / ".env.example")
-    for key, value in defaults.items():
-        if value is not None:
-            env.setdefault(key, str(value))
-    env["IP"] = "0.0.0.0"
-    env["PORT"] = str(FIGURA_PORT)
-    env["AVATAR_DIR"] = str(DATA_DIR / "avatars")
-    env["CUSTOM_REAL_IP_HEADER"] = "X-CATARSIS-Real-IP"
-    env["PYTHONUNBUFFERED"] = "1"
-    env["ASSETS_UPDATE_INTERVAL_HOURS"] = os.getenv("ASSETS_UPDATE_INTERVAL_HOURS", "0")
-    return env
-
-
-async def spawn_backend(app: web.Application) -> asyncio.subprocess.Process:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "avatars").mkdir(parents=True, exist_ok=True)
-    return await asyncio.create_subprocess_exec(
-        sys.executable, "server.py", cwd=str(ROOT), env=child_env()
-    )
-
-
 async def spawn_bot(app: web.Application) -> asyncio.subprocess.Process:
     return await asyncio.create_subprocess_exec(
         sys.executable, str(Path(__file__).with_name("bot_placeholder.py")),
@@ -126,13 +102,12 @@ async def spawn_bot(app: web.Application) -> asyncio.subprocess.Process:
 
 async def on_startup(app: web.Application):
     app["session"] = ClientSession(timeout=ClientTimeout(total=60, sock_connect=10))
-    app["backend"] = None if FIGURA_BACKEND_URL else await spawn_backend(app)
     app["bot"] = await spawn_bot(app)
-    await asyncio.sleep(1)
-    upstream = FIGURA_BACKEND_URL or f"http://127.0.0.1:{FIGURA_PORT}"
-    print(f"[CATARSIS] Gateway listening on 0.0.0.0:{PUBLIC_PORT}; Figura upstream {upstream}")
+    print(f"[CATARSIS] Gateway listening on 0.0.0.0:{PUBLIC_PORT}")
     if FIGURA_BACKEND_URL:
-        print("[CATARSIS] Remote Figura mode enabled; backend is hosted outside Altare.")
+        print(f"[CATARSIS] Figura remote upstream: {FIGURA_BACKEND_URL}")
+    else:
+        print("[CATARSIS] WARNING: FIGURA_BACKEND_URL is not set; Figura proxy is disabled.")
     if not PANEL_PASSWORD:
         print("[CATARSIS] WARNING: PANEL_PASSWORD is not set; panel login is disabled with HTTP 401.")
 
@@ -150,7 +125,6 @@ async def stop_process(proc: Optional[asyncio.subprocess.Process]):
 
 async def on_cleanup(app: web.Application):
     await stop_process(app.get("bot"))
-    await stop_process(app.get("backend"))
     session = app.get("session")
     if session and not session.closed:
         await session.close()
@@ -176,27 +150,34 @@ async def status(request: web.Request):
         "method": None, "path": None, "upgrade": None,
         "host": None, "updated_at": None,
     }))
-    for name in ("backend", "bot"):
-        proc = request.app.get(name)
-        remote = name == "backend" and bool(FIGURA_BACKEND_URL)
-        result["figura" if name == "backend" else "bot"] = {
-            "running": True if remote else proc is not None and proc.returncode is None,
-            "pid": proc.pid if proc is not None and proc.returncode is None else None,
-            "port": None if remote or name == "bot" else FIGURA_PORT,
-            "remote": remote,
-            "address": FIGURA_BACKEND_URL if remote else f"http://127.0.0.1:{FIGURA_PORT}",
-        }
-    health_url = f"{FIGURA_BACKEND_URL}/health" if FIGURA_BACKEND_URL else f"http://127.0.0.1:{FIGURA_PORT}/health"
-    try:
-        async with request.app["session"].get(
-            health_url, timeout=ClientTimeout(total=15, sock_connect=10),
-        ) as response:
-            result["figura"]["health"] = response.status == 200
-            result["figura"]["http_status"] = response.status
-    except Exception as exc:
-        result["figura"]["health"] = False
-        result["figura"]["http_status"] = None
-        result["figura"]["health_error"] = f"{type(exc).__name__}: {exc}"
+    result["figura"] = {
+        "running": False,
+        "pid": None,
+        "port": None,
+        "remote": True,
+        "address": FIGURA_BACKEND_URL or None,
+        "health": False,
+        "http_status": None,
+    }
+    if FIGURA_BACKEND_URL:
+        try:
+            async with request.app["session"].get(
+                f"{FIGURA_BACKEND_URL}/health",
+                timeout=ClientTimeout(total=15, sock_connect=10),
+            ) as response:
+                result["figura"]["health"] = response.status == 200
+                result["figura"]["http_status"] = response.status
+                result["figura"]["running"] = response.status == 200
+        except Exception as exc:
+            result["figura"]["health_error"] = f"{type(exc).__name__}: {exc}"
+    else:
+        result["figura"]["health_error"] = "FIGURA_BACKEND_URL is not configured"
+    proc = request.app.get("bot")
+    result["bot"] = {
+        "running": proc is not None and proc.returncode is None,
+        "pid": proc.pid if proc is not None and proc.returncode is None else None,
+        "port": None,
+    }
     result["gateway"] = True
     result["gateway_port"] = PUBLIC_PORT
     return web.json_response(result)
@@ -205,10 +186,7 @@ async def status(request: web.Request):
 async def restart(request: web.Request):
     name = request.match_info["service"]
     if name == "figura":
-        if FIGURA_BACKEND_URL:
-            raise web.HTTPConflict(text="Figura is hosted remotely on Render. Restart it from the Render dashboard.")
-        await stop_process(request.app.get("backend"))
-        request.app["backend"] = await spawn_backend(request.app)
+        raise web.HTTPConflict(text="Figura is hosted remotely. Restart it from the Render dashboard.")
     elif name == "bot":
         await stop_process(request.app.get("bot"))
         request.app["bot"] = await spawn_bot(request.app)
@@ -218,8 +196,9 @@ async def restart(request: web.Request):
 
 
 async def proxy_websocket(request: web.Request):
-    upstream_base = FIGURA_BACKEND_URL or f"http://127.0.0.1:{FIGURA_PORT}"
-    upstream_url = upstream_base + str(request.rel_url)
+    if not FIGURA_BACKEND_URL:
+        raise web.HTTPServiceUnavailable(text="Figura backend URL is not configured")
+    upstream_url = FIGURA_BACKEND_URL + str(request.rel_url)
     # WebSocket handshake headers are hop-by-hop. Let aiohttp create a fresh
     # upstream handshake instead of forwarding the client's key/extensions.
     protocols = [
@@ -322,8 +301,9 @@ async def proxy_websocket(request: web.Request):
 
 
 async def proxy_http(request: web.Request):
-    upstream_base = FIGURA_BACKEND_URL or f"http://127.0.0.1:{FIGURA_PORT}"
-    upstream_url = upstream_base + str(request.rel_url)
+    if not FIGURA_BACKEND_URL:
+        raise web.HTTPServiceUnavailable(text="Figura backend URL is not configured")
+    upstream_url = FIGURA_BACKEND_URL + str(request.rel_url)
     headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS and k.lower() not in {"x-forwarded-for", "cf-connecting-ip", "x-catarsis-real-ip"}}
     headers["X-CATARSIS-Real-IP"] = request.remote or "unknown"
     body = await request.read()
