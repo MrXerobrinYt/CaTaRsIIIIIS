@@ -168,6 +168,10 @@ async def status(request: web.Request):
         "path": None, "protocols": [], "error": None,
         "updated_at": None,
     }))
+    result["last_incoming"] = dict(request.app.get("last_incoming", {
+        "method": None, "path": None, "upgrade": None,
+        "host": None, "updated_at": None,
+    }))
     for name in ("backend", "bot"):
         proc = request.app.get(name)
         result["figura" if name == "backend" else "bot"] = {
@@ -336,6 +340,13 @@ async def proxy_http(request: web.Request):
 
 async def figura_proxy(request: web.Request):
     is_websocket = request.headers.get("Upgrade", "").lower() == "websocket"
+    request.app["last_incoming"] = {
+        "method": request.method,
+        "path": request.path,
+        "upgrade": "websocket" if is_websocket else "http",
+        "host": request.host,
+        "updated_at": int(time.time()),
+    }
     print(
         f"[CATARSIS][IN] peer={request.remote or 'unknown'} "
         f"method={request.method} host={request.host} path={request.path} "
@@ -362,6 +373,10 @@ def create_app() -> web.Application:
         "attempts": 0, "state": "not_tested",
         "path": None, "protocols": [], "error": None,
         "updated_at": None,
+    }
+    app["last_incoming"] = {
+        "method": None, "path": None, "upgrade": None,
+        "host": None, "updated_at": None,
     }
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
