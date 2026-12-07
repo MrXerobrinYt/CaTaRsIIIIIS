@@ -57,7 +57,7 @@ const el=id=>document.getElementById(id);
 const publicAddress=location.host;const figuraAddress=el('figuraAddress');figuraAddress.textContent=publicAddress;figuraAddress.href=location.origin;
 function tag(id,text,state){const e=el(id);e.textContent=text;e.className='tag '+state}
 async function refresh(manual=false){const b=el('refreshBtn');if(manual){b.disabled=true;b.textContent='Обновление…'}try{const r=await fetch('/_catarsis/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
-el('figuraInternal').textContent='Внутренний адрес: 127.0.0.1:'+d.figura.port;el('gatewayPort').textContent='Публичный порт приложения: '+d.gateway_port;tag('figuraTag',d.figura.running?'Процесс запущен':'Остановлен',d.figura.running?'ok':'bad');el('figuraProcess').textContent='Процесс: '+(d.figura.running?'работает':'не работает');el('figuraPid').textContent='PID: '+(d.figura.pid??'—');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
+el('figuraInternal').textContent='Backend слушает: 0.0.0.0:'+d.figura.port;el('gatewayPort').textContent='Публичный порт приложения: '+d.gateway_port;tag('figuraTag',d.figura.running?'Процесс запущен':'Остановлен',d.figura.running?'ok':'bad');el('figuraProcess').textContent='Процесс: '+(d.figura.running?'работает':'не работает');el('figuraPid').textContent='PID: '+(d.figura.pid??'—');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
 tag('botTag',d.bot.running?'Процесс запущен':'Остановлен',d.bot.running?'ok':'bad');el('botProcess').textContent='Процесс: '+(d.bot.running?'работает':'не работает');el('botPid').textContent='PID: '+(d.bot.pid??'—');
 el('gatewayHealth').textContent='Проверка шлюза: '+(d.gateway?'пройдена':'ошибка');tag('gatewayTag',d.gateway?'Работает':'Проблема',d.gateway?'ok':'bad');
 el('overall').textContent=d.figura.running&&d.figura.health&&d.bot.running?'Все компоненты активны':'Требуется внимание';el('overall').className='overall '+(d.figura.running&&d.figura.health&&d.bot.running?'good':'loading');
@@ -99,7 +99,7 @@ def child_env() -> dict[str, str]:
     for key, value in defaults.items():
         if value is not None:
             env.setdefault(key, str(value))
-    env["IP"] = "127.0.0.1"
+    env["IP"] = "0.0.0.0"
     env["PORT"] = str(FIGURA_PORT)
     env["AVATAR_DIR"] = str(DATA_DIR / "avatars")
     env["CUSTOM_REAL_IP_HEADER"] = "X-CATARSIS-Real-IP"
