@@ -219,13 +219,27 @@ async def proxy_websocket(request: web.Request):
         and k.lower() not in {"x-forwarded-for", "cf-connecting-ip", "x-catarsis-real-ip"}
     }
     headers["X-CATARSIS-Real-IP"] = request.remote or "unknown"
+    print(
+        f"[CATARSIS][WS] incoming peer={request.remote or 'unknown'} "
+        f"host={request.host} path={request.path} protocols={protocols!r}",
+        flush=True,
+    )
     try:
         upstream_ws = await request.app["session"].ws_connect(
             upstream_url, headers=headers, protocols=protocols,
             autoping=True, heartbeat=30, max_msg_size=0
         )
+        print(
+            f"[CATARSIS][WS] upstream connected path={request.path} "
+            f"protocol={upstream_ws.protocol!r}",
+            flush=True,
+        )
     except Exception as exc:
-        print(f"[CATARSIS] Figura WebSocket upstream failed: {exc!r}", flush=True)
+        print(
+            f"[CATARSIS][WS] upstream FAILED peer={request.remote or 'unknown'} "
+            f"path={request.path} error={type(exc).__name__}: {exc}",
+            flush=True,
+        )
         await client_ws.close(code=1011, message=b"Figura backend unavailable")
         return client_ws
 
@@ -271,10 +285,20 @@ async def proxy_http(request: web.Request):
     headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS and k.lower() not in {"x-forwarded-for", "cf-connecting-ip", "x-catarsis-real-ip"}}
     headers["X-CATARSIS-Real-IP"] = request.remote or "unknown"
     body = await request.read()
+    print(
+        f"[CATARSIS][HTTP] incoming peer={request.remote or 'unknown'} "
+        f"method={request.method} host={request.host} path={request.path}",
+        flush=True,
+    )
     async with request.app["session"].request(
         request.method, upstream_url, headers=headers, data=body,
         allow_redirects=False
     ) as upstream:
+        print(
+            f"[CATARSIS][HTTP] upstream response method={request.method} "
+            f"path={request.path} status={upstream.status}",
+            flush=True,
+        )
         response_headers = {
             k: v for k, v in upstream.headers.items()
             if k.lower() not in HOP_HEADERS and k.lower() not in {"content-length", "content-encoding"}
@@ -287,9 +311,25 @@ async def proxy_http(request: web.Request):
 
 
 async def figura_proxy(request: web.Request):
-    if request.headers.get("Upgrade", "").lower() == "websocket":
-        return await proxy_websocket(request)
-    return await proxy_http(request)
+    is_websocket = request.headers.get("Upgrade", "").lower() == "websocket"
+    print(
+        f"[CATARSIS][IN] peer={request.remote or 'unknown'} "
+        f"method={request.method} host={request.host} path={request.path} "
+        f"upgrade={'websocket' if is_websocket else 'http'}",
+        flush=True,
+    )
+    try:
+        if is_websocket:
+            return await proxy_websocket(request)
+        return await proxy_http(request)
+    except Exception as exc:
+        print(
+            f"[CATARSIS][ERROR] peer={request.remote or 'unknown'} "
+            f"method={request.method} path={request.path} "
+            f"error={type(exc).__name__}: {exc}",
+            flush=True,
+        )
+        raise
 
 
 def create_app() -> web.Application:
