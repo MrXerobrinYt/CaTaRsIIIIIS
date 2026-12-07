@@ -87,3 +87,32 @@ controls, and real bot commands are later stages.
 
 The placeholder bot is intentionally inert. Replace it with the real bot only
 after its repository and required environment variables are supplied.
+
+## Separate Figura backend on Render
+
+This branch supports running Figura independently on Render while the CATARSIS
+panel and gateway remain on Altare.
+
+1. In Render, create a Blueprint from this repository and select branch
+   `feature/figura-render`. The root `render.yaml` creates the
+   `figura-unchained-backend` web service in Frankfurt.
+2. Wait until Render reports the service as Live. Check its
+   `https://<service-name>.onrender.com/health` endpoint; it must return
+   HTTP 200 and JSON with `status: ok`.
+3. In the Altare CATARSIS app, add the environment variable
+   `FIGURA_BACKEND_URL=https://<service-name>.onrender.com`. Do not add a
+   trailing slash and do not include a port.
+4. Redeploy the CATARSIS app on Altare. Its panel will then check the remote
+   Render backend and proxy Figura HTTP and WebSocket traffic to it.
+5. In Figura Cloud IP, use the public CATARSIS domain (without a port), so
+   requests enter the Altare gateway and are forwarded to Render.
+
+When `FIGURA_BACKEND_URL` is set, the local Figura process is not started.
+The panel displays Render health and address; remote restarts must be done
+from the Render dashboard. The Discord placeholder remains on Altare.
+
+Important: Render's free web service sleeps after inactivity and its local
+filesystem is ephemeral. This setup is for connectivity testing; SQLite users,
+avatars and signing data can be lost on redeploy/restart unless a persistent
+disk or external database is configured. Do not migrate production data to
+this free service.
