@@ -94,6 +94,7 @@ def child_env() -> dict[str, str]:
     env["IP"] = "127.0.0.1"
     env["PORT"] = str(FIGURA_PORT)
     env["AVATAR_DIR"] = str(DATA_DIR / "avatars")
+    env["CUSTOM_REAL_IP_HEADER"] = "X-CATARSIS-Real-IP"
     env["PYTHONUNBUFFERED"] = "1"
     env["ASSETS_UPDATE_INTERVAL_HOURS"] = os.getenv("ASSETS_UPDATE_INTERVAL_HOURS", "0")
     return env
@@ -179,7 +180,8 @@ async def proxy_websocket(request: web.Request):
     upstream_url = f"http://127.0.0.1:{FIGURA_PORT}{request.rel_url}"
     client_ws = web.WebSocketResponse(autoping=True, heartbeat=30, max_msg_size=0)
     await client_ws.prepare(request)
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS}
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS and k.lower() not in {"x-forwarded-for", "cf-connecting-ip", "x-catarsis-real-ip"}}
+    headers["X-CATARSIS-Real-IP"] = request.remote or "unknown"
     try:
         upstream_ws = await request.app["session"].ws_connect(
             upstream_url, headers=headers, autoping=True, heartbeat=30, max_msg_size=0
@@ -227,7 +229,8 @@ async def proxy_websocket(request: web.Request):
 
 async def proxy_http(request: web.Request):
     upstream_url = f"http://127.0.0.1:{FIGURA_PORT}{request.rel_url}"
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS}
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS and k.lower() not in {"x-forwarded-for", "cf-connecting-ip", "x-catarsis-real-ip"}}
+    headers["X-CATARSIS-Real-IP"] = request.remote or "unknown"
     body = await request.read()
     async with request.app["session"].request(
         request.method, upstream_url, headers=headers, data=body,
