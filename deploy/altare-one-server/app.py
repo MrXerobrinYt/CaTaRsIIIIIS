@@ -257,6 +257,7 @@ async def proxy_websocket(request: web.Request):
         upstream_ws_url = upstream_url.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
         upstream_ws = await request.app["session"].ws_connect(
             upstream_ws_url, headers=headers, protocols=protocols,
+            timeout=ClientTimeout(total=90, sock_connect=90),
             autoping=True, heartbeat=30, max_msg_size=0
         )
         diag.update({
