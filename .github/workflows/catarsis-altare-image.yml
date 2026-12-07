@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - chore/figura-backend-modernization
+      - feature/figura-render
     paths:
       - "deploy/altare-one-server/**"
       - "server.py"
