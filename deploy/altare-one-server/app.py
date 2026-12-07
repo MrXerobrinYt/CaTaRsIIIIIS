@@ -198,15 +198,32 @@ async def restart(request: web.Request):
 
 async def proxy_websocket(request: web.Request):
     upstream_url = f"http://127.0.0.1:{FIGURA_PORT}{request.rel_url}"
-    client_ws = web.WebSocketResponse(autoping=True, heartbeat=30, max_msg_size=0)
+    # WebSocket handshake headers are hop-by-hop. Let aiohttp create a fresh
+    # upstream handshake instead of forwarding the client's key/extensions.
+    protocols = [
+        item.strip()
+        for value in request.headers.getall("Sec-WebSocket-Protocol", [])
+        for item in value.split(",")
+        if item.strip()
+    ]
+    client_ws = web.WebSocketResponse(
+        protocols=protocols, autoping=True, heartbeat=30, max_msg_size=0
+    )
     await client_ws.prepare(request)
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS and k.lower() not in {"x-forwarded-for", "cf-connecting-ip", "x-catarsis-real-ip"}}
+    headers = {
+        k: v for k, v in request.headers.items()
+        if k.lower() not in HOP_HEADERS
+        and not k.lower().startswith("sec-websocket-")
+        and k.lower() not in {"x-forwarded-for", "cf-connecting-ip", "x-catarsis-real-ip"}
+    }
     headers["X-CATARSIS-Real-IP"] = request.remote or "unknown"
     try:
         upstream_ws = await request.app["session"].ws_connect(
-            upstream_url, headers=headers, autoping=True, heartbeat=30, max_msg_size=0
+            upstream_url, headers=headers, protocols=protocols,
+            autoping=True, heartbeat=30, max_msg_size=0
         )
-    except Exception:
+    except Exception as exc:
+        print(f"[CATARSIS] Figura WebSocket upstream failed: {exc!r}", flush=True)
         await client_ws.close(code=1011, message=b"Figura backend unavailable")
         return client_ws
 
