@@ -80,6 +80,15 @@ class HttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         return client_uuid, response
 
+    async def test_addon_version_check_is_disabled_for_missing_version(self):
+        self.assertEqual(server.addon_version_status(None), "ok")
+
+    async def test_addon_version_check_is_disabled_for_older_version(self):
+        self.assertEqual(server.addon_version_status("1.0.0"), "ok")
+
+    async def test_addon_version_check_is_disabled_for_malformed_version(self):
+        self.assertEqual(server.addon_version_status("not-a-version"), "ok")
+
     async def test_health_endpoint_returns_service_status_and_security_headers(self):
         response = await self.client.get("/health")
         self.assertEqual(response.status, 200)
