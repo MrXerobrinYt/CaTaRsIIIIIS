@@ -11,7 +11,6 @@ import hmac
 import os
 import signal
 import sys
-import shutil
 import time
 from pathlib import Path
 from typing import Optional
@@ -25,7 +24,6 @@ FIGURA_PORT = int(os.getenv("FIGURA_PORT", "25372"))
 PUBLIC_PORT = int(os.getenv("PORT") or os.getenv("SERVER_PORT") or "8080")
 PANEL_USER = os.getenv("PANEL_USER", "admin")
 PANEL_PASSWORD = os.getenv("PANEL_PASSWORD", "")
-STARTED_AT = time.time()
 
 HOP_HEADERS = {
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -55,8 +53,6 @@ main{width:min(1180px,100%);margin:0 auto;padding:30px 22px 48px}.header{display
 </main><script>
 const el=id=>document.getElementById(id);
 function tag(id,text,state){const e=el(id);e.textContent=text;e.className='tag '+state}
-function fmtBytes(n){if(n===null||n===undefined)return 'Недоступно';const u=['Б','КБ','МБ','ГБ','ТБ'];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(i===0?0:1)+' '+u[i]}
-function fmtUptime(s){s=Math.max(0,Math.floor(s||0));const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);return (d?d+' д ':'')+(h?h+' ч ':'')+m+' мин'}
 async function refresh(manual=false){const b=el('refreshBtn');if(manual){b.disabled=true;b.textContent='Обновление…'}try{const r=await fetch('/_catarsis/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
 tag('figuraTag',d.figura.running?'Процесс запущен':'Остановлен',d.figura.running?'ok':'bad');el('figuraProcess').textContent='Процесс: '+(d.figura.running?'работает':'не работает');el('figuraPid').textContent='PID: '+(d.figura.pid??'—');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
 tag('botTag',d.bot.running?'Процесс запущен':'Остановлен',d.bot.running?'ok':'bad');el('botProcess').textContent='Процесс: '+(d.bot.running?'работает':'не работает');el('botPid').textContent='PID: '+(d.bot.pid??'—');
@@ -179,33 +175,6 @@ async def status(request: web.Request):
     except Exception:
         result["figura"]["health"] = False
         result["figura"]["http_status"] = None
-    try:
-        mem = {}
-        for line in Path("/proc/meminfo").read_text().splitlines():
-            key, value = line.split(":", 1)
-            mem[key] = int(value.strip().split()[0]) * 1024
-        total = mem.get("MemTotal")
-        available = mem.get("MemAvailable")
-        if total and available is not None:
-            used = total - available
-            result["memory"] = {
-                "total": total, "used": used,
-                "percent": round(used * 100 / total, 1),
-            }
-    except Exception:
-        result["memory"] = None
-    try:
-        usage = shutil.disk_usage(DATA_DIR)
-        result["disk"] = {
-            "total": usage.total, "used": usage.used, "free": usage.free,
-        }
-    except Exception:
-        result["disk"] = None
-    try:
-        result["load"] = [round(x, 2) for x in os.getloadavg()]
-    except (AttributeError, OSError):
-        result["load"] = None
-    result["uptime"] = int(time.time() - STARTED_AT)
     result["gateway"] = True
     return web.json_response(result)
 
