@@ -163,6 +163,11 @@ async def health(request: web.Request):
 
 async def status(request: web.Request):
     result = {}
+    result["websocket"] = dict(request.app.get("ws_diag", {
+        "attempts": 0, "state": "not_tested",
+        "path": None, "protocols": [], "error": None,
+        "updated_at": None,
+    }))
     for name in ("backend", "bot"):
         proc = request.app.get(name)
         result["figura" if name == "backend" else "bot"] = {
@@ -208,6 +213,15 @@ async def proxy_websocket(request: web.Request):
         for item in value.split(",")
         if item.strip()
     ]
+    diag = request.app["ws_diag"]
+    diag.update({
+        "attempts": diag.get("attempts", 0) + 1,
+        "state": "incoming",
+        "path": request.path,
+        "protocols": protocols,
+        "error": None,
+        "updated_at": int(time.time()),
+    })
     client_ws = web.WebSocketResponse(
         protocols=protocols, autoping=True, heartbeat=30, max_msg_size=0
     )
@@ -229,12 +243,22 @@ async def proxy_websocket(request: web.Request):
             upstream_url, headers=headers, protocols=protocols,
             autoping=True, heartbeat=30, max_msg_size=0
         )
+        diag.update({
+            "state": "upstream_connected",
+            "error": None,
+            "updated_at": int(time.time()),
+        })
         print(
             f"[CATARSIS][WS] upstream connected path={request.path} "
             f"protocol={upstream_ws.protocol!r}",
             flush=True,
         )
     except Exception as exc:
+        diag.update({
+            "state": "upstream_failed",
+            "error": f"{type(exc).__name__}: {exc}",
+            "updated_at": int(time.time()),
+        })
         print(
             f"[CATARSIS][WS] upstream FAILED peer={request.remote or 'unknown'} "
             f"path={request.path} error={type(exc).__name__}: {exc}",
