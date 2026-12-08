@@ -55,7 +55,7 @@ const el=id=>document.getElementById(id);
 const figuraAddress=el('figuraAddress');figuraAddress.textContent='Определяется…';figuraAddress.href='#';
 function tag(id,text,state){const e=el(id);e.textContent=text;e.className='tag '+state}
 async function refresh(manual=false){const b=el('refreshBtn');if(manual){b.disabled=true;b.textContent='Обновление…'}try{const r=await fetch('/_catarsis/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
-el('figuraInternal').textContent='Локальный Figura Backend на Altare отсутствует';figuraAddress.textContent=d.figura.address||'Не настроен';figuraAddress.href=d.figura.address||'#';el('figuraUpstream').textContent='Figura upstream: '+(d.figura.address||'не настроен');el('gatewayPort').textContent='Публичный порт приложения: '+d.gateway_port;tag('figuraTag',d.figura.health?'Backend доступен':(d.figura.http_status?'Ошибка HTTP '+d.figura.http_status:'Backend недоступен'),d.figura.health?'ok':'bad');el('figuraProcess').textContent='Размещение: Render';el('figuraPid').textContent='Локальный процесс: отсутствует';el('figuraOnline').textContent='Игроков онлайн: '+(d.figura.online??'нет данных');el('figuraVersion').textContent='Версия: '+(d.figura.version??'—');el('figuraAssets').textContent='Ассеты: '+(d.figura.assets===true?'загружены':d.figura.assets===false?'не загружены':'нет данных');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('storageMode').textContent='Хранилище находится на внешнем сервере Figura';el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
+el('figuraInternal').textContent='Локальный Figura Backend на Altare отсутствует';figuraAddress.textContent=d.figura.address||'Не настроен';figuraAddress.href=d.figura.address||'#';el('figuraUpstream').textContent='Figura upstream: '+(d.figura.address||'не настроен');el('gatewayPort').textContent='Публичный порт приложения: '+d.gateway_port;tag('figuraTag',d.figura.health?'Backend доступен':(d.figura.http_status?'Ошибка HTTP '+d.figura.http_status:'Backend недоступен'),d.figura.health?'ok':'bad');el('figuraProcess').textContent='Размещение: внешний сервер';el('figuraPid').textContent='Локальный процесс: отсутствует';el('figuraOnline').textContent='Игроков онлайн: '+(d.figura.online??'нет данных');el('figuraVersion').textContent='Версия: '+(d.figura.version??'—');el('figuraAssets').textContent='Ассеты: '+(d.figura.assets===true?'загружены':d.figura.assets===false?'не загружены':'нет данных');el('figuraHealth').textContent='HTTP health: '+(d.figura.health?'доступен':'недоступен');el('figuraHttp').textContent='HTTP-код: '+(d.figura.http_status??'нет ответа');el('storageMode').textContent='Хранилище находится на внешнем сервере Figura';el('figuraChecked').textContent='Последняя проверка: '+new Date().toLocaleTimeString();
 tag('botTag',d.bot.running?'Процесс запущен':'Остановлен',d.bot.running?'ok':'bad');el('botProcess').textContent='Процесс: '+(d.bot.running?'работает':'не работает');el('botPid').textContent='PID: '+(d.bot.pid??'—');
 el('gatewayHealth').textContent='Проверка шлюза: '+(d.gateway?'пройдена':'ошибка');tag('gatewayTag',d.gateway?'Работает':'Проблема',d.gateway?'ok':'bad');
 el('wsState').textContent='Состояние: '+(d.websocket.state||'не проверялось');el('wsAttempts').textContent='Попытки подключения: '+(d.websocket.attempts??0);el('wsPath').textContent='Последний путь: '+(d.websocket.path||'—');el('wsError').textContent='Последняя ошибка: '+(d.websocket.error||'нет');el('incoming').textContent='Последний запрос: '+(d.last_incoming.method||'—')+' '+(d.last_incoming.path||'—')+' · '+(d.last_incoming.updated_at?new Date(d.last_incoming.updated_at*1000).toLocaleString():'—');el('overall').textContent=d.figura.health?'Figura Backend доступен':'Требуется внимание';el('overall').className='overall '+(d.figura.health?'good':'loading');
@@ -156,6 +156,9 @@ async def status(request: web.Request):
         "address": FIGURA_BACKEND_URL or None,
         "health": False,
         "http_status": None,
+        "online": None,
+        "version": None,
+        "assets": None,
     }
     if FIGURA_BACKEND_URL:
         try:
@@ -184,7 +187,7 @@ async def status(request: web.Request):
 async def restart(request: web.Request):
     name = request.match_info["service"]
     if name == "figura":
-        raise web.HTTPConflict(text="Figura is hosted remotely. Restart it from the Render dashboard.")
+        raise web.HTTPConflict(text="Figura is hosted externally. Restart it on its hosting provider.")
     elif name == "bot":
         await stop_process(request.app.get("bot"))
         request.app["bot"] = await spawn_bot(request.app)
