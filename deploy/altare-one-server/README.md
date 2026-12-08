@@ -1,61 +1,54 @@
-# CATARSIS — Altare gateway with remote Figura on Render
+# CATARSIS — Altare gateway with external Figura backend
 
-Altare hosts only the CATARSIS panel, HTTP/WebSocket gateway, and the temporary
-Discord bot placeholder. **The Figura backend process and its source code are
-not included in the Altare Docker image.**
+Altare hosts the CATARSIS panel, HTTP/WebSocket gateway, and a temporary
+Discord bot placeholder. The Figura backend runs separately at the existing
+address and is not included in the Altare Docker image.
 
-## Services on Altare
+## Existing Figura backend
 
-- CATARSIS control panel at `/`.
-- HTTP and WebSocket reverse proxy to the remote Figura service.
-- Temporary Discord bot placeholder (does not connect to Discord).
+Keep the current Figura Cloud IP unchanged:
 
-## Figura on Render
+`arch-family.sryze.cc`
 
-1. Create a Render Blueprint from this repository and choose branch
-   `feature/figura-render`.
-2. The root `render.yaml` creates `figura-unchained-backend` in Frankfurt.
-3. Wait until Render reports the service as Live.
-4. Verify `https://<service-name>.onrender.com/health` returns HTTP 200
-   and JSON containing `"status": "ok"`.
-5. Copy the service URL without a trailing slash.
+The gateway connects to the same backend through its HTTPS origin:
+
+`https://arch-family.sryze.cc`
+
+The panel checks `/health` and reads the backend's online count, version,
+and asset state. It also records incoming requests and WebSocket proxy
+attempts. A successful HTTP health check proves reachability, not a complete
+Minecraft WebSocket session.
 
 ## Altare configuration
 
 Set these variables in the Altare app:
 
-- `FIGURA_BACKEND_URL` — required; for example
-  `https://figura-unchained-backend.onrender.com`.
+- `FIGURA_BACKEND_URL=https://arch-family.sryze.cc` — required; no trailing slash.
 - `PANEL_USER` — panel login.
 - `PANEL_PASSWORD` — a long unique password; never commit it to GitHub.
 - `BOT_SERVER_NAME` — optional label shown in the panel.
 
-The gateway listens on the app's allocated port (default `8080`). No separate
-Figura port is required on Altare. After setting the variables, redeploy the
-Altare app using the image built from this branch.
+The gateway listens on the app's allocated port. No extra Figura port is
+needed for this reverse-proxy setup. After setting the variables, redeploy
+the Altare app using the image built from this branch.
 
-In Figura Cloud IP, use the public CATARSIS domain without an explicit port.
-The gateway forwards Figura HTTP and WebSocket requests to Render.
+Keep the Figura Cloud IP in the Figura addon set to the existing address
+`arch-family.sryze.cc` if clients connect directly to that backend. If you
+intend clients to pass through the CATARSIS gateway instead, use the public
+CATARSIS HTTPS domain in the addon; do not change this until that route has
+been tested end-to-end.
 
 ## Panel monitoring
 
-The panel checks Render's `/health` endpoint and displays the remote backend
-address, HTTP status, and availability. A successful health check confirms
-HTTP reachability only; it does not by itself prove a successful Minecraft
-WebSocket session. Use the WebSocket diagnostics in `/_catarsis/status` to
-inspect client connection attempts.
+The panel refreshes every 10 seconds and displays:
+- external backend availability and HTTP status;
+- online player count, backend version, and asset state (when returned by /health);
+- WebSocket attempts, latest state, path, and error;
+- the last incoming request received by the gateway.
 
-The remote Figura process must be restarted from the Render dashboard. The
-Altare panel cannot restart a process running on Render.
-
-## Free Render limitations
-
-Render's free web service can sleep after inactivity, so the first connection
-after idle time may take a while or time out. Its local filesystem is
-ephemeral. User database, signing secret, and avatars can be lost on redeploy
-or restart. This deployment is for connectivity testing; do not use it as
-permanent storage for production user data without adding persistent storage
-or an external database.
+A WebSocket status of `not_tested` is normal until a Figura client attempts
+to connect through the CATARSIS gateway. The remote Figura process must be
+restarted on its own hosting provider; the Altare panel cannot restart it.
 
 ## Altare image
 
