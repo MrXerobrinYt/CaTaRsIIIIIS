@@ -47,8 +47,9 @@ main{width:min(1180px,100%);margin:0 auto;padding:30px 22px 48px}.header{display
 <section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Внешний Figura Backend · HTTP API и WebSocket</div><div class="service-details"><div class="service-location"><span>Рабочий адрес</span><a id="figuraAddress" href="#" target="_blank" rel="noopener">Определяется…</a></div><div id="figuraProcess">Размещение: внешний сервер</div><div id="figuraPid">Локальный процесс: отсутствует</div><div id="figuraHealth">HTTP health: —</div><div id="figuraHttp">HTTP-код: —</div><div id="figuraOnline">Игроков онлайн: —</div><div id="figuraVersion">Версия: —</div><div id="figuraAssets">Ассеты: —</div><div id="figuraChecked">Последняя проверка: —</div><div id="figuraInternal">Внутренний адрес: —</div></div><div class="actions"><span class="muted">Перезапуск выполняется на сервере Figura</span></div></section>
 <section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Отдельный статус Discord-компонента. Сейчас используется временная заглушка.</div><div class="service-details"><div class="service-location"><span>Сервер размещения</span><b id="botServer">__BOT_SERVER_NAME__</b></div><div id="botProcess">Процесс: —</div><div id="botPid">PID процесса: —</div><div>Режим: заглушка</div><div>Подключение к Discord: отключено</div><div>Токен: не требуется</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить заглушку</button></div></section>
 <section class="service"><div class="service-head"><div class="service-name">CATARSIS Gateway</div><span class="tag ok" id="gatewayTag">Работает</span></div><div class="service-desc">Отдельный статус входящего HTTP/WebSocket шлюза.</div><div class="service-details"><div id="gatewayHealth">Проверка шлюза: —</div><div id="gatewayPort">Публичный порт приложения: —</div><div id="figuraUpstream">Figura upstream: —</div><div>Панель: доступна после авторизации</div></div></section>
-<section class="service"><div class="service-head"><div class="service-name">Хранилище Figura</div><span class="tag ok">Настроено</span></div><div class="service-desc">База пользователей, секрет подписи и аватары Figura.</div><div class="service-details"><div>Папка: /app/data</div><div>База пользователей: data/users.db</div><div>Секрет подписи: data/.jwt_secret</div><div>Аватары: data/avatars</div><div>Автообновление ассетов: отключено</div><div id="storageMode">Режим хранилища: локальное хранилище Altare</div></div></section>
+<section class="service"><div class="service-head"><div class="service-name">Хранилище Figura</div><span class="tag ok">Настроено</span></div><div class="service-desc">База пользователей, секрет подписи и аватары Figura.</div><div class="service-details"><div>Папка: /app/data</div><div>База пользователей: data/users.db</div><div>Секрет подписи: data/.jwt_secret</div><div>Аватары: data/avatars</div><div>Автообновление ассетов: отключено</div><div id="storageMode">Режим хранилища: на сервере Figura</div></div></section>
 </div>
+<div class="wide-grid" style="margin-top:13px"><section class="wide"><h3>WebSocket Figura</h3><div class="kv"><span>Состояние</span><span id="wsState">—</span></div><div class="kv"><span>Попытки подключения</span><span id="wsAttempts">—</span></div><div class="kv"><span>Последний путь</span><span id="wsPath">—</span></div><div class="kv"><span>Последняя ошибка</span><span id="wsError">—</span></div></section><section class="wide"><h3>Входящий трафик</h3><div class="kv"><span>Последний запрос</span><span id="incoming">—</span></div></section></div>
 <div class="note">Статус и техническая информация показаны отдельно для каждого компонента. Автоматическое обновление статусов — каждые 10 секунд.</div>
 </main><script>
 const el=id=>document.getElementById(id);
@@ -168,7 +169,15 @@ async def status(request: web.Request):
             ) as response:
                 result["figura"]["health"] = response.status == 200
                 result["figura"]["http_status"] = response.status
-                result["figura"]["running"] = response.status == 200\n                if response.status == 200:\n                    try:\n                        health_data = await response.json(content_type=None)\n                        result["figura"]["online"] = health_data.get("online")\n                        result["figura"]["version"] = health_data.get("version")\n                        result["figura"]["assets"] = health_data.get("assets")\n                    except (ValueError, AttributeError):\n                        pass
+                result["figura"]["running"] = response.status == 200
+                if response.status == 200:
+                    try:
+                        health_data = await response.json(content_type=None)
+                        result["figura"]["online"] = health_data.get("online")
+                        result["figura"]["version"] = health_data.get("version")
+                        result["figura"]["assets"] = health_data.get("assets")
+                    except (ValueError, AttributeError):
+                        pass
         except Exception as exc:
             result["figura"]["health_error"] = f"{type(exc).__name__}: {exc}"
     else:
