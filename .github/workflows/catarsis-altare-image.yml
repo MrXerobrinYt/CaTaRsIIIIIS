@@ -5,6 +5,7 @@ on:
     branches:
       - chore/figura-backend-modernization
       - feature/figura-render
+      - feature/figura-altare-monitoring
     paths:
       - "deploy/altare-one-server/**"
       - "deploy/altare-one-server/requirements.txt"
