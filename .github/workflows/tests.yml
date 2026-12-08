@@ -6,6 +6,7 @@ on:
       - main
       - chore/figura-backend-modernization
       - feature/figura-render
+      - feature/figura-altare-monitoring
   pull_request:
     branches:
       - main
