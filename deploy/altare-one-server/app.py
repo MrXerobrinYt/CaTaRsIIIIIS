@@ -45,7 +45,7 @@ main{width:min(1180px,100%);margin:0 auto;padding:30px 22px 48px}.header{display
 <div class="section-title">Состояние компонентов</div>
 <div class="services">
 <section class="service"><div class="service-head"><div class="service-name">Figura Backend</div><span class="tag" id="figuraTag">Проверка</span></div><div class="service-desc">Внешний Figura Backend · HTTP API и WebSocket</div><div class="service-details"><div class="service-location"><span>Рабочий адрес</span><a id="figuraAddress" href="#" target="_blank" rel="noopener">Определяется…</a></div><div id="figuraProcess">Размещение: внешний сервер</div><div id="figuraPid">Локальный процесс: отсутствует</div><div id="figuraHealth">HTTP health: —</div><div id="figuraHttp">HTTP-код: —</div><div id="figuraOnline">Игроков онлайн: —</div><div id="figuraVersion">Версия: —</div><div id="figuraAssets">Ассеты: —</div><div id="figuraChecked">Последняя проверка: —</div><div id="figuraInternal">Внутренний адрес: —</div></div><div class="actions"><span class="muted">Перезапуск выполняется на сервере Figura</span></div></section>
-<section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Отдельный статус Discord-компонента. Сейчас используется временная заглушка.</div><div class="service-details"><div class="service-location"><span>Сервер размещения</span><b id="botServer">__BOT_SERVER_NAME__</b></div><div id="botProcess">Процесс: —</div><div id="botPid">PID процесса: —</div><div>Режим: заглушка</div><div>Подключение к Discord: отключено</div><div>Токен: не требуется</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить заглушку</button></div></section>
+<section class="service"><div class="service-head"><div class="service-name">Discord Bot</div><span class="tag" id="botTag">Проверка</span></div><div class="service-desc">Discord-бот сообщества · роли, анкеты RPM и модерация заявок.</div><div class="service-details"><div class="service-location"><span>Сервер размещения</span><b id="botServer">__BOT_SERVER_NAME__</b></div><div id="botProcess">Процесс: —</div><div id="botPid">PID процесса: —</div><div>Режим: Discord Gateway</div><div>Подключение: по DISCORD_TOKEN</div><div>Команды: /panel</div></div><div class="actions"><button class="btn" onclick="restart('bot')">Перезапустить бота</button></div></section>
 <section class="service"><div class="service-head"><div class="service-name">CATARSIS Gateway</div><span class="tag ok" id="gatewayTag">Работает</span></div><div class="service-desc">Отдельный статус входящего HTTP/WebSocket шлюза.</div><div class="service-details"><div id="gatewayHealth">Проверка шлюза: —</div><div id="gatewayPort">Публичный порт приложения: —</div><div id="figuraUpstream">Figura upstream: —</div><div>Панель: доступна после авторизации</div></div></section>
 <section class="service"><div class="service-head"><div class="service-name">Хранилище Figura</div><span class="tag ok">Настроено</span></div><div class="service-desc">База пользователей, секрет подписи и аватары Figura.</div><div class="service-details"><div>Папка: /app/data</div><div>База пользователей: data/users.db</div><div>Секрет подписи: data/.jwt_secret</div><div>Аватары: data/avatars</div><div>Автообновление ассетов: отключено</div><div id="storageMode">Режим хранилища: на сервере Figura</div></div></section>
 </div>
@@ -94,8 +94,8 @@ async def panel_auth_middleware(request: web.Request, handler):
 
 async def spawn_bot(app: web.Application) -> asyncio.subprocess.Process:
     return await asyncio.create_subprocess_exec(
-        sys.executable, str(Path(__file__).with_name("bot_placeholder.py")),
-        cwd=str(ROOT), env=os.environ.copy()
+        "node", str(ROOT / "bot" / "src" / "index.js"),
+        cwd=str(ROOT / "bot"), env=os.environ.copy()
     )
 
 

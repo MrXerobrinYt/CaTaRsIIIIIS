@@ -41,7 +41,9 @@ const APPROVED_ROLE_ID = process.env.APPROVED_ROLE_ID
 const APPLICATION_CHANNEL_ID = process.env.APPLICATION_CHANNEL_ID
 
 // --- Постоянное хранение анкет (файл pending_applications.json) ---
-const STORAGE_FILE = path.join(__dirname, 'pending_applications.json')
+const STORAGE_DIR = process.env.BOT_DATA_DIR || path.join(process.env.DATA_DIR || '/app/data', 'bot')
+fs.mkdirSync(STORAGE_DIR, { recursive: true })
+const STORAGE_FILE = path.join(STORAGE_DIR, 'pending_applications.json')
 
 function loadPendingApplications() {
   try {
@@ -59,7 +61,9 @@ function loadPendingApplications() {
 function savePendingApplications(map) {
   try {
     const data = Object.fromEntries(map)
-    fs.writeFileSync(STORAGE_FILE, JSON.stringify(data, null, 2), 'utf8')
+    const temporaryFile = STORAGE_FILE + '.tmp'
+    fs.writeFileSync(temporaryFile, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 })
+    fs.renameSync(temporaryFile, STORAGE_FILE)
   } catch (error) {
     console.error('Не удалось сохранить хранилище анкет:', error.message)
   }
@@ -79,7 +83,7 @@ process.on('SIGTERM', () => {
 })
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.MessageContent],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
   partials: [Partials.Channel]
 })
 
