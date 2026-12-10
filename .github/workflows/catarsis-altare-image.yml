@@ -3,9 +3,7 @@ name: Build CATARSIS Altare image
 on:
   push:
     branches:
-      - chore/figura-backend-modernization
-      - feature/figura-render
-      - feature/figura-altare-monitoring
+      - main
       - release/catarsis-clean
     paths:
       - "deploy/altare-one-server/**"
