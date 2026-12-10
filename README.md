@@ -1,13 +1,33 @@
-# CATARSIS
+# Figura Unchained Backend
 
-CATARSIS is the Altare control panel and gateway, paired with a Discord bot and the existing external Figura Unchained backend.
+This branch contains only the standalone Figura Unchained backend. CATARSIS, the Discord bot, and the Altare gateway are maintained separately on `main`.
 
-- Gateway and panel: Python 3.11 / aiohttp.
-- Discord bot: Node.js / discord.js 14. It provides `/panel`, Squad role self-service, RPM application forms, and administrator review.
-- Figura Backend remains at `https://arch-family.sryze.cc`; the gateway proxies HTTP and WebSocket traffic to `FIGURA_BACKEND_URL`.
+## Render deployment
 
-The Altare image is built from `deploy/altare-one-server/Dockerfile`. It packages the gateway and real bot; the standalone Figura backend source remains in the repository for maintenance but is not copied into the Altare image.
+1. Open Render and choose **New → Blueprint**.
+2. Select repository `MrXerobrinYt/CaTaRsIIIIIS`.
+3. Set branch to `figura-backend-render`.
+4. Render reads `render.yaml` and creates the Python web service.
+5. Wait for the service to become **Live** and test `https://YOUR-SERVICE.onrender.com/health`.
 
-Set secrets in Altare environment variables, not in Git. Mount persistent storage at `/app/data`; pending applications are stored in `/app/data/bot`. Set `FIGURA_BACKEND_URL=https://arch-family.sryze.cc` and keep the Figura Cloud IP unchanged during the initial gateway test.
+Build command: `pip install -r requirements.txt`.
+Start command: `python server.py`.
+Health check: `/health`.
 
-Local checks: `python -m unittest discover -s tests -v` and `node --check bot/src/index.js`.
+After confirming the backend works, its URL can be entered in CATARSIS as `FIGURA_BACKEND_URL=https://YOUR-SERVICE.onrender.com`. This branch does not change the active Figura server or Altare configuration by itself.
+
+## Data persistence warning
+
+The backend stores its SQLite database, JWT signing secret, logs, admin session file, and avatars in `data/`. Render Free has an ephemeral filesystem and may sleep when idle; data can be lost on restart or redeploy. For persistent accounts and avatars, attach a persistent disk mounted at `/opt/render/project/src/data` (paid Render feature) before production use. Back up `data/` before migrating.
+
+## Local development
+
+```bash
+python -m venv .venv
+# activate the environment
+pip install -r requirements.txt
+cp .env.example .env
+python server.py
+```
+
+Run the backend tests with `python -m unittest discover -s tests -v` when the test suite is present. Never commit `.env`, `data/`, backups, access tokens, or private signing keys.
