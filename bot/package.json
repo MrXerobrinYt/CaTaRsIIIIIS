@@ -1,0 +1,18 @@
+{
+  "name": "discord-role-form-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord-бот с кнопкой выдачи роли и анкетой",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.7"
+  }
+}

@@ -10,4 +10,4 @@ The Altare image is built from `deploy/altare-one-server/Dockerfile`. It package
 
 Set secrets in Altare environment variables, not in Git. Mount persistent storage at `/app/data`; pending applications are stored in `/app/data/bot`. Set `FIGURA_BACKEND_URL=https://arch-family.sryze.cc` and keep the Figura Cloud IP unchanged during the initial gateway test.
 
-Local checks: `python -m unittest discover -s tests -v` and `node --check bot-inbox/src/index.js`.
+Local checks: `python -m unittest discover -s tests -v` and `node --check bot/src/index.js`.

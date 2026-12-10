@@ -6,10 +6,8 @@ on:
       - chore/figura-backend-modernization
       - feature/figura-render
       - feature/figura-altare-monitoring
-      - release/catarsis-clean
     paths:
       - "deploy/altare-one-server/**"
-      - "bot-inbox/**"
       - "deploy/altare-one-server/requirements.txt"
       - ".github/workflows/catarsis-altare-image.yml"
   workflow_dispatch:
