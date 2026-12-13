@@ -37,10 +37,11 @@ jobs:
         shell: bash
         run: |
           OWNER="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
-          IMAGE="ghcr.io/$OWNER/catarsis-altare:latest"
+          IMAGE="ghcr.io/$OWNER/catarsis-altare"
           docker buildx build \
             --platform linux/amd64 \
-            --file deploy/altare-one-server/Dockerfile \
-            --tag "$IMAGE" \
+            --file deploy/altare-one-server/Dockerfile.altare \
+            --tag "$IMAGE:latest" \
+            --tag "$IMAGE:altare-v2" \
             --push .
-          echo "Published $IMAGE and $IMAGE:altare-v2"
+          echo "Published $IMAGE:latest and $IMAGE:altare-v2"
