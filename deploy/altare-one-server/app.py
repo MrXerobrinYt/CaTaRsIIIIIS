@@ -16,6 +16,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from control_center import ControlCenter
+
 from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,7 +103,11 @@ async def spawn_bot(app: web.Application) -> asyncio.subprocess.Process:
 
 async def on_startup(app: web.Application):
     app["session"] = ClientSession(timeout=ClientTimeout(total=60, sock_connect=10))
+    app["control_center"] = ControlCenter()
+    app["control_center"].install()
+    app["bot_lock"] = asyncio.Lock()
     app["bot"] = await spawn_bot(app)
+    app["bot_recovery_task"] = asyncio.create_task(recover_bot(app))
     print(f"[CATARSIS] Gateway listening on 0.0.0.0:{PUBLIC_PORT}")
     if FIGURA_BACKEND_URL:
         print(f"[CATARSIS] Figura remote upstream: {FIGURA_BACKEND_URL}")
@@ -123,6 +129,13 @@ async def stop_process(proc: Optional[asyncio.subprocess.Process]):
 
 
 async def on_cleanup(app: web.Application):
+    recovery = app.get("bot_recovery_task")
+    if recovery:
+        recovery.cancel()
+        try:
+            await recovery
+        except asyncio.CancelledError:
+            pass
     await stop_process(app.get("bot"))
     session = app.get("session")
     if session and not session.closed:
@@ -140,6 +153,7 @@ async def health(request: web.Request):
 
 async def status(request: web.Request):
     result = {}
+    result["system"] = request.app["control_center"].system_snapshot()
     result["websocket"] = dict(request.app.get("ws_diag", {
         "attempts": 0, "state": "not_tested",
         "path": None, "protocols": [], "error": None,
@@ -198,11 +212,41 @@ async def restart(request: web.Request):
     if name == "figura":
         raise web.HTTPConflict(text="Figura is hosted externally. Restart it on its hosting provider.")
     elif name == "bot":
-        await stop_process(request.app.get("bot"))
-        request.app["bot"] = await spawn_bot(request.app)
+        async with request.app["bot_lock"]:
+            await stop_process(request.app.get("bot"))
+            request.app["bot"] = await spawn_bot(request.app)
     else:
         raise web.HTTPNotFound()
     return web.json_response({"ok": True, "service": name})
+
+
+async def logs(request: web.Request):
+    limit = min(max(int(request.query.get("limit", "200")), 1), 500)
+    return web.json_response({"lines": request.app["control_center"].tail(limit)})
+
+
+async def recover_bot(app: web.Application):
+    """Restart only the child bot process when it exits unexpectedly."""
+    delay = 2
+    while True:
+        await asyncio.sleep(5)
+        proc = app.get("bot")
+        if proc is not None and proc.returncode is None:
+            delay = 2
+            continue
+        async with app["bot_lock"]:
+            proc = app.get("bot")
+            if proc is not None and proc.returncode is None:
+                continue
+            print(f"[CATARSIS][RECOVERY] Discord bot stopped; retrying in {delay}s", flush=True)
+            await asyncio.sleep(delay)
+            try:
+                app["bot"] = await spawn_bot(app)
+                print(f"[CATARSIS][RECOVERY] Discord bot restarted pid={app['bot'].pid}", flush=True)
+                delay = 2
+            except Exception as exc:
+                print(f"[CATARSIS][RECOVERY][ERROR] {type(exc).__name__}: {exc}", flush=True)
+                delay = min(delay * 2, 60)
 
 
 async def proxy_websocket(request: web.Request):
@@ -387,6 +431,7 @@ def create_app() -> web.Application:
     app.router.add_get("/", panel)
     app.router.add_get("/_catarsis/health", health)
     app.router.add_get("/_catarsis/status", status)
+    app.router.add_get("/_catarsis/logs", logs)
     app.router.add_post("/_catarsis/restart/{service}", restart)
     app.router.add_route("*", "/{tail:.*}", figura_proxy)
     return app
