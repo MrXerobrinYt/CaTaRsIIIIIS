@@ -15,6 +15,7 @@ COPY bot/package.json bot/package-lock.json /app/bot/
 RUN cd /app/bot && npm ci --omit=dev
 COPY bot/src/ /app/bot/src/
 COPY deploy/altare-one-server/app.py /app/deploy/altare-one-server/app.py
+COPY deploy/altare-one-server/control_center.py /app/deploy/altare-one-server/control_center.py
 RUN mkdir -p /app/data/bot
 EXPOSE 8080
 CMD ["python", "deploy/altare-one-server/app.py"]
