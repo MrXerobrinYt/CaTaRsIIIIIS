@@ -43,4 +43,4 @@ jobs:
             --file deploy/altare-one-server/Dockerfile \
             --tag "$IMAGE" \
             --push .
-          echo "Published $IMAGE"
+          echo "Published $IMAGE and $IMAGE:altare-v2"
