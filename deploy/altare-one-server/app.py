@@ -104,11 +104,27 @@ async def panel_auth_middleware(request: web.Request, handler):
     return await handler(request)
 
 
+async def _forward_bot_logs(proc: asyncio.subprocess.Process):
+    if proc.stdout is None:
+        return
+    while True:
+        line = await proc.stdout.readline()
+        if not line:
+            break
+        message = line.decode("utf-8", errors="replace").rstrip()
+        if message:
+            print(f"[DISCORD-BOT] {message}", flush=True)
+
+
 async def spawn_bot(app: web.Application) -> asyncio.subprocess.Process:
-    return await asyncio.create_subprocess_exec(
+    proc = await asyncio.create_subprocess_exec(
         "node", str(ROOT / "bot" / "src" / "index.js"),
-        cwd=str(ROOT / "bot"), env=os.environ.copy()
+        cwd=str(ROOT / "bot"), env=os.environ.copy(),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
     )
+    app["bot_log_task"] = asyncio.create_task(_forward_bot_logs(proc))
+    return proc
 
 
 async def on_startup(app: web.Application):
