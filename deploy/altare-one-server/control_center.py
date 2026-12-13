@@ -58,10 +58,10 @@ class ControlCenter:
             data = self._partial + chunk
             pieces = data.splitlines(keepends=True)
             self._partial = ""
-            if pieces and not pieces[-1].endswith(("\\n", "\\r")):
+            if pieces and not pieces[-1].endswith(("\n", "\r")):
                 self._partial = pieces.pop()
             for piece in pieces:
-                line = piece.rstrip("\\r\\n")
+                line = piece.rstrip("\r\n")
                 if line:
                     self._lines.append({"time": time.time(), "message": line[:4000]})
 
@@ -130,3 +130,4 @@ class ControlCenter:
                           disk_percent=round(usage.used * 100 / usage.total, 1))
         except OSError:
             pass
+        return result
