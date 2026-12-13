@@ -3,6 +3,7 @@ name: Build fresh CATARSIS Altare image
 on:
   push:
     branches:
+      - main
       - feature/catarsis-fresh-docker
     paths:
       - "deploy/altare-one-server/**"
