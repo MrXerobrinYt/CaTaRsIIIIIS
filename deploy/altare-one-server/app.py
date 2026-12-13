@@ -247,29 +247,40 @@ async def restart(request: web.Request):
 
 
 async def logs(request: web.Request):
-    limit = min(max(int(request.query.get("limit", "200")), 1), 500)
+    try:
+        limit = min(max(int(request.query.get("limit", "200")), 1), 500)
+    except ValueError:
+        raise web.HTTPBadRequest(text="limit must be an integer")
     return web.json_response({"lines": request.app["control_center"].tail(limit)})
 
 
 async def recover_bot(app: web.Application):
-    """Restart only the child bot process when it exits unexpectedly."""
+    """Restart only the child bot process, with backoff and no lock held during waits."""
     delay = 2
     while True:
-        await asyncio.sleep(5)
         proc = app.get("bot")
-        if proc is not None and proc.returncode is None:
-            delay = 2
-            continue
-        async with app["bot_lock"]:
-            proc = app.get("bot")
-            if proc is not None and proc.returncode is None:
+        if proc is not None:
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=60)
+                delay = min(delay * 2, 60)
+            except asyncio.TimeoutError:
+                # The bot stayed alive for a full minute; reset the retry delay.
+                delay = 2
                 continue
-            print(f"[CATARSIS][RECOVERY] Discord bot stopped; retrying in {delay}s", flush=True)
-            await asyncio.sleep(delay)
+
+        # Do not block a manual restart while waiting for the retry delay.
+        async with app["bot_lock"]:
+            if app.get("bot") is not proc:
+                continue
+        print(f"[CATARSIS][RECOVERY] Discord bot stopped; retrying in {delay}s", flush=True)
+        await asyncio.sleep(delay)
+
+        async with app["bot_lock"]:
+            if app.get("bot") is not proc:
+                continue
             try:
                 app["bot"] = await spawn_bot(app)
                 print(f"[CATARSIS][RECOVERY] Discord bot restarted pid={app['bot'].pid}", flush=True)
-                delay = 2
             except Exception as exc:
                 print(f"[CATARSIS][RECOVERY][ERROR] {type(exc).__name__}: {exc}", flush=True)
                 delay = min(delay * 2, 60)
