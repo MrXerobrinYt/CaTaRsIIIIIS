@@ -1,0 +1,41 @@
+# CATARSIS single-container image for Altare
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PORT=8080 \
+    NODE_ENV=production
+
+WORKDIR /app
+
+# Node.js is required for the Discord bot; tini forwards signals and reaps children.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates nodejs npm tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && node --version \
+    && npm --version
+
+COPY deploy/altare-one-server/requirements.txt /tmp/requirements.txt
+RUN python -m pip install --no-cache-dir -r /tmp/requirements.txt
+
+# Install only production dependencies before copying bot source for better layer caching.
+COPY bot/package.json bot/package-lock.json /app/bot/
+RUN cd /app/bot && npm ci --omit=dev --no-audit --no-fund
+
+COPY bot/src/ /app/bot/src/
+COPY deploy/altare-one-server/app.py /app/deploy/altare-one-server/app.py
+COPY deploy/altare-one-server/control_center.py /app/deploy/altare-one-server/control_center.py
+
+RUN mkdir -p /app/data/bot
+
+EXPOSE 8080
+VOLUME ["/app/data"]
+
+# Health check uses the public gateway's unauthenticated health endpoint.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/_catarsis/health', timeout=3).read()" || exit 1
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["python", "/app/deploy/altare-one-server/app.py"]
