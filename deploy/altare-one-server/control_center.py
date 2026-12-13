@@ -77,34 +77,51 @@ class ControlCenter:
                   "memory_total_mb": None, "memory_percent": None,
                   "disk_used_gb": None, "disk_total_gb": None,
                   "disk_percent": None}
+        # Prefer cgroup v2: /proc/meminfo and /proc/stat can describe the host,
+        # not this container's quota.
         try:
-            with open("/proc/stat", "r", encoding="ascii") as f:
-                fields = [int(x) for x in f.readline().split()[1:]]
-            idle = fields[3] + (fields[4] if len(fields) > 4 else 0)
-            total = sum(fields)
-            current = (total, idle)
-            if self._cpu_previous:
-                dt = total - self._cpu_previous[0]
-                di = idle - self._cpu_previous[1]
-                if dt > 0:
-                    result["cpu_percent"] = round(max(0, min(100, 100 * (dt - di) / dt)), 1)
-            self._cpu_previous = current
-        except (OSError, ValueError, IndexError):
-            pass
+            with open("/sys/fs/cgroup/memory.max", "r", encoding="ascii") as f:
+                limit_raw = f.read().strip()
+            with open("/sys/fs/cgroup/memory.current", "r", encoding="ascii") as f:
+                current = int(f.read().strip())
+            if limit_raw != "max":
+                limit = int(limit_raw)
+                if limit > 0:
+                    result.update(memory_total_mb=round(limit / (1024 ** 2), 1),
+                                  memory_used_mb=round(current / (1024 ** 2), 1),
+                                  memory_percent=round(current * 100 / limit, 1))
+        except (OSError, ValueError):
+            try:
+                values = {}
+                with open("/proc/meminfo", "r", encoding="ascii") as f:
+                    for line in f:
+                        key, value = line.split(":", 1)
+                        values[key] = int(value.strip().split()[0])
+                total = values.get("MemTotal", 0)
+                available = values.get("MemAvailable", values.get("MemFree", 0))
+                if total:
+                    used = total - available
+                    result.update(memory_total_mb=round(total / 1024, 1),
+                                  memory_used_mb=round(used / 1024, 1),
+                                  memory_percent=round(used * 100 / total, 1))
+            except (OSError, ValueError, IndexError):
+                pass
         try:
-            values = {}
-            with open("/proc/meminfo", "r", encoding="ascii") as f:
-                for line in f:
-                    key, value = line.split(":", 1)
-                    values[key] = int(value.strip().split()[0])
-            total = values.get("MemTotal", 0)
-            available = values.get("MemAvailable", values.get("MemFree", 0))
-            if total:
-                used = total - available
-                result.update(memory_total_mb=round(total / 1024, 1),
-                              memory_used_mb=round(used / 1024, 1),
-                              memory_percent=round(used * 100 / total, 1))
-        except (OSError, ValueError, IndexError):
+            with open("/sys/fs/cgroup/cpu.stat", "r", encoding="ascii") as f:
+                cpu_values = dict(line.split() for line in f if len(line.split()) == 2)
+            usage = int(cpu_values["usage_usec"])
+            quota, period = open("/sys/fs/cgroup/cpu.max", "r", encoding="ascii").read().split()
+            if quota != "max":
+                quota_cores = int(quota) / int(period)
+                now = time.monotonic()
+                previous = self._cpu_previous
+                if previous:
+                    elapsed = now - previous[1]
+                    delta = usage - previous[0]
+                    if elapsed > 0 and quota_cores > 0:
+                        result["cpu_percent"] = round(max(0, min(100, delta / 1_000_000 / elapsed / quota_cores * 100)), 1)
+                self._cpu_previous = (usage, now)
+        except (OSError, ValueError, KeyError, ZeroDivisionError):
             pass
         try:
             usage = shutil.disk_usage("/app")
@@ -113,4 +130,3 @@ class ControlCenter:
                           disk_percent=round(usage.used * 100 / usage.total, 1))
         except OSError:
             pass
-        return result
