@@ -1,0 +1,37 @@
+name: CATARSIS Remote Build
+
+on:
+  push:
+    branches:
+      - feature/catarsis-remote
+    paths:
+      - "remote/**"
+      - ".github/workflows/remote-build.yml"
+  pull_request:
+    paths:
+      - "remote/**"
+      - ".github/workflows/remote-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build control plane
+        run: dotnet build remote/server/Catarsis.Remote.Server/Catarsis.Remote.Server.csproj --configuration Release
+
+      - name: Build Windows host
+        run: dotnet build remote/host/Catarsis.Remote.Host/Catarsis.Remote.Host.csproj --configuration Release
+
+      - name: Build desktop viewer
+        run: dotnet build remote/client/Catarsis.Remote.Client/Catarsis.Remote.Client.csproj --configuration Release
