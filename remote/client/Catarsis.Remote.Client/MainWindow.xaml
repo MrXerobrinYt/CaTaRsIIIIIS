@@ -1,0 +1,64 @@
+<Window x:Class="Catarsis.Remote.Client.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CATARSIS Remote"
+        Height="620"
+        Width="980"
+        MinHeight="480"
+        MinWidth="760"
+        WindowStartupLocation="CenterScreen"
+        Background="#171321"
+        Foreground="#F3EFFA">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="CATARSIS Remote"
+                       FontSize="26"
+                       FontWeight="SemiBold"/>
+            <TextBlock Text="FOUNDATION BUILD"
+                       Foreground="#B69AFF"
+                       FontSize="11"
+                       VerticalAlignment="Center"
+                       Margin="16,5,0,0"/>
+        </DockPanel>
+
+        <Border Grid.Row="1"
+                Background="#211B2E"
+                BorderBrush="#403451"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="24">
+            <StackPanel VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        MaxWidth="520">
+                <TextBlock Text="Устройства"
+                           FontSize="22"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="Подключение появится после настройки учётной записи и регистрации Host."
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Foreground="#B9B0C8"
+                           Margin="0,12,0,20"/>
+                <Border Background="#30263F"
+                        CornerRadius="8"
+                        Padding="14">
+                    <TextBlock Text="Служба удалённого доступа ещё не активирована."
+                               Foreground="#D8CDEA"
+                               TextAlignment="Center"/>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Grid.Row="2"
+                   Text="Защищённое подключение · Требуется регистрация устройства"
+                   Foreground="#9D93AE"
+                   FontSize="11"
+                   Margin="2,16,0,0"/>
+    </Grid>
+</Window>
