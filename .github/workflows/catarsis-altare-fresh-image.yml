@@ -3,7 +3,6 @@ name: Build fresh CATARSIS Altare image
 on:
   push:
     branches:
-      - main
       - feature/catarsis-fresh-docker
     paths:
       - "deploy/altare-one-server/**"
@@ -40,7 +39,6 @@ jobs:
           docker buildx build \
             --platform linux/amd64 \
             --file deploy/altare-one-server/Dockerfile.altare \
-            --tag "$IMAGE:altare-v2" \
-            --tag "$IMAGE:latest" \
+            --tag "$IMAGE:fresh-20261230" \
             --push .
-          echo "Published $IMAGE:altare-v2 and $IMAGE:latest"
+          echo "Published $IMAGE:fresh-20261230"
