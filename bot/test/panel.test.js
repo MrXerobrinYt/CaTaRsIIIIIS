@@ -1,46 +1,17 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { createPanelContent, resolveChannelMention } = require('../src/panel')
+const { createPanelContent } = require('../src/panel')
 
-test('registration panel links to channels by configured ID', async () => {
-  const guild = {
-    channels: {
-      fetch: async (id) => {
-        if (id === '123') return { id: '123', name: 'welcome' }
-        if (id === '456') return { id: '456', name: 'faq' }
-        return null
-      },
-      cache: []
-    }
-  }
+test('registration panel contains the exact GUFF welcome copy and channel links', () => {
+  const content = createPanelContent()
 
-  const content = await createPanelContent(guild, {
-    INTRO_CHANNEL_ID: '123',
-    FAQ_CHANNEL_ID: '456'
-  })
-
-  assert.match(content, /<#123>/)
-  assert.match(content, /<#456>/)
-  assert.match(content, /Добро пожаловать в сообщество GUFF/)
-  assert.match(content, /\*\*SQUAD\*\*/)
-  assert.match(content, /\*\*RPM\*\*/)
-})
-
-test('registration panel finds channels by name when IDs are not configured', async () => {
-  const channels = [
-    { id: '111', name: 'ознакомление' },
-    { id: '222', name: 'faq-чсв' }
-  ]
-  const guild = { channels: { fetch: async () => channels, cache: channels } }
-
-  assert.equal(await resolveChannelMention(guild, '', 'ознакомление'), '<#111>')
-  assert.equal(await resolveChannelMention(guild, '', 'faq-чсв'), '<#222>')
-})
-
-test('registration panel falls back to readable channel names if channels are missing', async () => {
-  const guild = { channels: { fetch: async () => [], cache: [] } }
-  const content = await createPanelContent(guild, {})
-
-  assert.match(content, /#ознакомление/)
-  assert.match(content, /#faq-чсв/)
+  assert.match(content, /^# Добро пожаловать в сообщество GUFF!$/m)
+  assert.match(content, /Чтобы получить свою роль, зарегистрируйтесь на нашем канале/)
+  assert.match(content, /\*\*\x60SQUAD\x60\*\*/)
+  assert.match(content, /\*\*\x60RPM\x60\*\*/)
+  assert.match(content, /\x60\x60\x60ansi/)
+  assert.match(content, /\u001b\[7;31m\u001b\[2;1;2mВнимание!/)
+  assert.match(content, /\[\@ознакомление\]\(https:\/\/discord\.com\/channels\/1484455252806733854\/1574402652492669008\)/)
+  assert.match(content, /\[\@faq-чсв\]\(https:\/\/discord\.com\/channels\/1484455252806733854\/1570705756314009661\)/)
+  assert.match(content, /## Желаем приятного времяпровождения в нашем сообществе!$/)
 })
