@@ -196,12 +196,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return
       }
 
-      if (interaction.member.roles.cache.has(role.id)) {
+      const member = await interaction.guild.members.fetch(interaction.user.id)
+      if (member.roles.cache.has(role.id)) {
         await interaction.editReply({ content: `У вас уже есть роль ${role}.` })
         return
       }
 
-      await interaction.member.roles.add(role)
+      await member.roles.add(role)
       await interaction.editReply({ content: `Роль ${role} выдана.` })
       return
     }
@@ -216,6 +217,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (existingAppId) {
         await interaction.reply({
           content: 'У вас уже есть анкета на рассмотрении. Дождитесь решения администрации.',
+          flags: MessageFlags.Ephemeral
         })
         return
       }
