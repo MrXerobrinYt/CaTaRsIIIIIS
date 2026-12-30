@@ -217,7 +217,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (existingAppId) {
         await interaction.reply({
           content: 'У вас уже есть анкета на рассмотрении. Дождитесь решения администрации.',
-          flags: MessageFlags.Ephemeral
         })
         return
       }
