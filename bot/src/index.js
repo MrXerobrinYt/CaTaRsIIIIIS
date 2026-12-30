@@ -381,7 +381,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
         await interaction.editReply({
           content: `Пользователю <@${app.userId}> выдана роль ${role} и установлен никнейм \`${app.nickname} | ${app.rpm}\`.${nicknameChanged ? '' : ' Никнейм не изменён (нет прав Manage Nicknames).'}`,
-          flags: MessageFlags.Ephemeral
         })
       } else {
         const updatedEmbed = new EmbedBuilder()
