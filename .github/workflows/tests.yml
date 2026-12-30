@@ -44,5 +44,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install Discord bot dependencies
+        run: npm ci --prefix bot
       - name: Check Discord bot syntax
         run: node --check bot/src/index.js
+      - name: Run Discord bot tests
+        run: npm test --prefix bot

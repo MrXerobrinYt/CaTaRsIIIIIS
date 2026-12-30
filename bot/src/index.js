@@ -97,12 +97,14 @@ const roleButtonId = 'give_member_role'
 const formButtonId = 'open_application_form'
 const applicationModalId = 'member_application'
 
+const { createPanelContent } = require('./panel')
+
 function createPanelComponents() {
   return [
     new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(roleButtonId)
-        .setLabel('Squad')
+        .setLabel('SQUAD')
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
         .setCustomId(formButtonId)
@@ -170,27 +172,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     // --- Слэш-команда /panel ---
     if (interaction.isChatInputCommand() && interaction.commandName === 'panel') {
-      await interaction.reply({
-        content: `# Добро пожаловать в сообщество GUFF
-
-Чтобы получить свою роль, зарегистрируйтесь на нашем сервере. Выберите один из вариантов:
-
-**SQUAD** — основной сервер. Здесь вы можете знакомиться, общаться, играть и весело проводить время.
-
-**RPM** — для тех, кто играет в отдельном проекте RPM roleplay. Если вы хотите участвовать и в SQUAD, и в RPM, не переживайте. Позже мы выделим вам отдельную роль.
-
----
-
-## Внимание!
-
-Прежде чем зарегистрироваться, внимательно ознакомьтесь с информацией в каналах:
-
-* @ознакомление
-* @faq-чсв
-
----
-
-Желаем приятного времяпровождения в нашем сообществе!`,
+      await interaction.deferReply()
+      const content = await createPanelContent(interaction.guild)
+      await interaction.editReply({
+        content,
         components: createPanelComponents()
       })
       return
@@ -198,25 +183,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     // --- Кнопка выдачи роли "Squad" (5. не дублировать роль) ---
     if (interaction.isButton() && interaction.customId === roleButtonId) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral })
       const role = await interaction.guild.roles.fetch(ROLE_ID)
 
       if (!role) {
-        await interaction.reply({ content: 'Роль не найдена. Проверьте ROLE_ID.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Роль не найдена. Проверьте ROLE_ID.' })
         return
       }
 
       if (role.managed) {
-        await interaction.reply({ content: 'Эту роль нельзя выдать вручную.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Эту роль нельзя выдать вручную.' })
         return
       }
 
-      if (interaction.member.roles.cache.has(role.id)) {
-        await interaction.reply({ content: `У вас уже есть роль ${role}.`, flags: MessageFlags.Ephemeral })
+      const member = await interaction.guild.members.fetch(interaction.user.id)
+      if (member.roles.cache.has(role.id)) {
+        await interaction.editReply({ content: `У вас уже есть роль ${role}.` })
         return
       }
 
-      await interaction.member.roles.add(role)
-      await interaction.reply({ content: `Роль ${role} выдана.`, flags: MessageFlags.Ephemeral })
+      await member.roles.add(role)
+      await interaction.editReply({ content: `Роль ${role} выдана.` })
       return
     }
 
@@ -230,7 +217,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (existingAppId) {
         await interaction.reply({
           content: 'У вас уже есть анкета на рассмотрении. Дождитесь решения администрации.',
-          flags: MessageFlags.Ephemeral
         })
         return
       }
@@ -241,10 +227,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     // --- Отправка заполненной анкеты (2. валидация полей) ---
     if (interaction.isModalSubmit() && interaction.customId === applicationModalId) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral })
       const applicationChannel = await interaction.guild.channels.fetch(APPLICATION_CHANNEL_ID)
 
       if (!applicationChannel || !applicationChannel.isTextBased()) {
-        await interaction.reply({ content: 'Канал для анкет не найден.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Канал для анкет не найден.' })
         return
       }
 
@@ -256,9 +243,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       // 2. валидация паспорта: должна быть ссылка на imgur.com
       const imgurRegex = /^https?:\/\/(i\.)?imgur\.com\/.+/i
       if (!imgurRegex.test(passport)) {
-        await interaction.reply({
+        await interaction.editReply({
           content: 'Поле «Паспорт на imgure» должно содержать ссылку на Imgur (например, https://imgur.com/xxxx или https://i.imgur.com/xxxx).',
-          flags: MessageFlags.Ephemeral
         })
         return
       }
@@ -306,7 +292,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         ]
       })
 
-      await interaction.reply({ content: 'Анкета отправлена администрации.', flags: MessageFlags.Ephemeral })
+      await interaction.editReply({ content: 'Анкета отправлена администрации.' })
       return
     }
 
@@ -315,16 +301,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
       interaction.isButton() &&
       (interaction.customId.startsWith('approve_') || interaction.customId.startsWith('reject_'))
     ) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral })
       const [action, messageId] = interaction.customId.split('_')
       const app = pendingApplications.get(messageId)
 
       if (!app) {
-        await interaction.reply({ content: 'Анкета не найдена или уже обработана.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Анкета не найдена или уже обработана.' })
         return
       }
 
-      if (!interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-        await interaction.reply({ content: 'Недостаточно прав для обработки анкет.', flags: MessageFlags.Ephemeral })
+      if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
+        await interaction.editReply({ content: 'Недостаточно прав для обработки анкет.' })
         return
       }
 
@@ -332,7 +319,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const member = await guild.members.fetch(app.userId).catch(() => null)
 
       if (!member) {
-        await interaction.reply({ content: 'Пользователь не найден на сервере.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Пользователь не найден на сервере.' })
         return
       }
 
@@ -340,7 +327,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         const role = await guild.roles.fetch(APPROVED_ROLE_ID)
 
         if (!role) {
-          await interaction.reply({ content: 'Роль одобрения не найдена. Проверьте APPROVED_ROLE_ID.', flags: MessageFlags.Ephemeral })
+          await interaction.editReply({ content: 'Роль одобрения не найдена. Проверьте APPROVED_ROLE_ID.' })
           return
         }
 
@@ -359,7 +346,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
           }
         } catch (error) {
           console.error('Ошибка при выдаче роли:', error)
-          await interaction.reply({ content: 'Не удалось выдать роль. Проверьте права бота (Manage Roles).', flags: MessageFlags.Ephemeral })
+          await interaction.editReply({ content: 'Не удалось выдать роль. Проверьте права бота (Manage Roles).' })
           return
         }
 
@@ -392,9 +379,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
           console.error(`Не удалось отправить ЛС пользователю ${app.userId}:`, dmError.message)
         }
 
-        await interaction.reply({
+        await interaction.editReply({
           content: `Пользователю <@${app.userId}> выдана роль ${role} и установлен никнейм \`${app.nickname} | ${app.rpm}\`.${nicknameChanged ? '' : ' Никнейм не изменён (нет прав Manage Nicknames).'}`,
-          flags: MessageFlags.Ephemeral
         })
       } else {
         const updatedEmbed = new EmbedBuilder()
@@ -419,7 +405,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
           console.error(`Не удалось отправить ЛС пользователю ${app.userId}:`, dmError.message)
         }
 
-        await interaction.reply({ content: `Анкета пользователя <@${app.userId}> отклонена.`, flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: `Анкета пользователя <@${app.userId}> отклонена.` })
       }
 
       pendingApplications.delete(messageId)
