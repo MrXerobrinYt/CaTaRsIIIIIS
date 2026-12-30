@@ -10,6 +10,7 @@ Required environment variables:
 - `DISCORD_TOKEN`, `CLIENT_ID`, `GUILD_ID`
 - `ROLE_ID`, `APPROVED_ROLE_ID`, `APPLICATION_CHANNEL_ID`
 - `BOT_SERVER_NAME=Altare`, `BOT_DATA_DIR=/app/data/bot`
+- Optional: `INTRO_CHANNEL_ID` and `FAQ_CHANNEL_ID` for clickable `ознакомление` and `faq-чсв` channel mentions in `/panel`. If omitted, the bot searches for channels with those exact names.
 
 Keep secrets in Altare's environment settings. Enable Server Members Intent in Discord, invite the bot with `bot` and `applications.commands` scopes, grant only the needed permissions, and move its highest role above roles it assigns.
 
