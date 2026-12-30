@@ -97,12 +97,55 @@ const roleButtonId = 'give_member_role'
 const formButtonId = 'open_application_form'
 const applicationModalId = 'member_application'
 
+async function resolveChannelMention(guild, configuredId, fallbackName) {
+  let channel = null
+
+  if (configuredId) {
+    channel = await guild.channels.fetch(configuredId).catch(() => null)
+  } else {
+    const channels = await guild.channels.fetch().catch(() => guild.channels.cache)
+    channel = channels.find((item) => item.name?.toLowerCase() === fallbackName.toLowerCase()) || null
+  }
+
+  return channel ? `<#${channel.id}>` : `#${fallbackName}`
+}
+
+async function createPanelContent(guild) {
+  const introChannel = await resolveChannelMention(
+    guild,
+    process.env.INTRO_CHANNEL_ID,
+    'ознакомление'
+  )
+  const faqChannel = await resolveChannelMention(
+    guild,
+    process.env.FAQ_CHANNEL_ID,
+    'faq-чсв'
+  )
+
+  return [
+    '# Добро пожаловать в сообщество GUFF!',
+    '',
+    '> Чтобы получить свою роль, зарегистрируйтесь на нашем сервере. Это просто: выберите одну из кнопок:',
+    '',
+    '**SQUAD** — основной сервер. Здесь вы можете знакомиться, общаться, играть и весело проводить время.',
+    '',
+    '**RPM** — для тех, кто играет в отдельном проекте RPM roleplay. Если вы хотите участвовать и в SQUAD, и в RPM, не переживайте. Позже мы выделим вам отдельную роль.',
+    '',
+    '> ⚠️ **Внимание! Прежде чем зарегистрироваться, внимательно ознакомьтесь с информацией в каналах:**',
+    '',
+    introChannel,
+    faqChannel,
+    '',
+    '## Желаем приятного времяпровождения в нашем сообществе!'
+  ].join('\\n')
+}
+
 function createPanelComponents() {
   return [
     new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(roleButtonId)
-        .setLabel('Squad')
+        .setLabel('SQUAD')
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
         .setCustomId(formButtonId)
@@ -170,27 +213,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     // --- Слэш-команда /panel ---
     if (interaction.isChatInputCommand() && interaction.commandName === 'panel') {
+      const content = await createPanelContent(interaction.guild)
       await interaction.reply({
-        content: `# Добро пожаловать в сообщество GUFF
-
-Чтобы получить свою роль, зарегистрируйтесь на нашем сервере. Выберите один из вариантов:
-
-**SQUAD** — основной сервер. Здесь вы можете знакомиться, общаться, играть и весело проводить время.
-
-**RPM** — для тех, кто играет в отдельном проекте RPM roleplay. Если вы хотите участвовать и в SQUAD, и в RPM, не переживайте. Позже мы выделим вам отдельную роль.
-
----
-
-## Внимание!
-
-Прежде чем зарегистрироваться, внимательно ознакомьтесь с информацией в каналах:
-
-* @ознакомление
-* @faq-чсв
-
----
-
-Желаем приятного времяпровождения в нашем сообществе!`,
+        content,
         components: createPanelComponents()
       })
       return
@@ -323,7 +348,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return
       }
 
-      if (!interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
+      if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
         await interaction.reply({ content: 'Недостаточно прав для обработки анкет.', flags: MessageFlags.Ephemeral })
         return
       }
