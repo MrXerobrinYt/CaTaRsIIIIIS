@@ -97,50 +97,7 @@ const roleButtonId = 'give_member_role'
 const formButtonId = 'open_application_form'
 const applicationModalId = 'member_application'
 
-async function resolveChannelMention(guild, configuredId, fallbackName) {
-  let channel = null
-
-  if (configuredId) {
-    channel = await guild.channels.fetch(configuredId).catch(() => null)
-  }
-
-  if (!channel) {
-    const channels = await guild.channels.fetch().catch(() => guild.channels.cache)
-    channel = channels.find((item) => item.name?.toLowerCase() === fallbackName.toLowerCase()) || null
-  }
-
-  return channel ? `<#${channel.id}>` : `#${fallbackName}`
-}
-
-async function createPanelContent(guild) {
-  const introChannel = await resolveChannelMention(
-    guild,
-    process.env.INTRO_CHANNEL_ID,
-    'ознакомление'
-  )
-  const faqChannel = await resolveChannelMention(
-    guild,
-    process.env.FAQ_CHANNEL_ID,
-    'faq-чсв'
-  )
-
-  return [
-    '# Добро пожаловать в сообщество GUFF!',
-    '',
-    '> Чтобы получить свою роль, зарегистрируйтесь на нашем сервере. Это просто: выберите одну из кнопок:',
-    '',
-    '**SQUAD** — основной сервер. Здесь вы можете знакомиться, общаться, играть и весело проводить время.',
-    '',
-    '**RPM** — для тех, кто играет в отдельном проекте RPM roleplay. Если вы хотите участвовать и в SQUAD, и в RPM, не переживайте. Позже мы выделим вам отдельную роль.',
-    '',
-    '> ⚠️ **Внимание! Прежде чем зарегистрироваться, внимательно ознакомьтесь с информацией в каналах:**',
-    '',
-    introChannel,
-    faqChannel,
-    '',
-    '## Желаем приятного времяпровождения в нашем сообществе!'
-  ].join('\\n')
-}
+const { createPanelContent } = require('./panel')
 
 function createPanelComponents() {
   return [
@@ -287,7 +244,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (!imgurRegex.test(passport)) {
         await interaction.editReply({
           content: 'Поле «Паспорт на imgure» должно содержать ссылку на Imgur (например, https://imgur.com/xxxx или https://i.imgur.com/xxxx).',
-          flags: MessageFlags.Ephemeral
         })
         return
       }
