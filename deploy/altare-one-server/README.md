@@ -2,7 +2,7 @@
 
 Altare runs the CATARSIS panel, HTTP/WebSocket gateway, and the real Discord bot in one container. Figura remains on `https://arch-family.sryze.cc`.
 
-Build using `deploy/altare-one-server/Dockerfile`; mount persistent storage at `/app/data`.
+Build using `deploy/altare-one-server/Dockerfile.altare` (this is the Dockerfile used by the Altare image workflows); mount persistent storage at `/app/data`.
 
 Required environment variables:
 - `FIGURA_BACKEND_URL=https://arch-family.sryze.cc`
