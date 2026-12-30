@@ -8,6 +8,6 @@ CATARSIS is the Altare control panel and gateway, paired with a Discord bot and 
 
 The Altare image is built from `deploy/altare-one-server/Dockerfile`. It packages the gateway and real bot; the standalone Figura backend source remains in the repository for maintenance but is not copied into the Altare image.
 
-Set secrets in Altare environment variables, not in Git. Mount persistent storage at `/app/data`; pending applications are stored in `/app/data/bot`. Set `FIGURA_BACKEND_URL=https://arch-family.sryze.cc` and keep the Figura Cloud IP unchanged during the initial gateway test.
+Set secrets in Altare environment variables, not in Git. Mount persistent storage at `/app/data`; pending applications are stored in `/app/data/bot`. Set `FIGURA_BACKEND_URL=https://arch-family.sryze.cc` and keep the Figura Cloud IP unchanged during the initial gateway test. For the GUFF registration panel, optionally set `INTRO_CHANNEL_ID` and `FAQ_CHANNEL_ID` to the IDs of the `ознакомление` and `faq-чсв` text channels. If omitted, the bot looks up those exact channel names when `/panel` is posted.
 
 Local checks: `python -m unittest discover -s tests -v` and `node --check bot/src/index.js`.
