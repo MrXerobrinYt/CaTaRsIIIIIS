@@ -230,22 +230,22 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const role = await interaction.guild.roles.fetch(ROLE_ID)
 
       if (!role) {
-        await interaction.editReply({ content: 'Роль не найдена. Проверьте ROLE_ID.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Роль не найдена. Проверьте ROLE_ID.' })
         return
       }
 
       if (role.managed) {
-        await interaction.editReply({ content: 'Эту роль нельзя выдать вручную.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Эту роль нельзя выдать вручную.' })
         return
       }
 
       if (interaction.member.roles.cache.has(role.id)) {
-        await interaction.editReply({ content: `У вас уже есть роль ${role}.`, flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: `У вас уже есть роль ${role}.` })
         return
       }
 
       await interaction.member.roles.add(role)
-      await interaction.editReply({ content: `Роль ${role} выдана.`, flags: MessageFlags.Ephemeral })
+      await interaction.editReply({ content: `Роль ${role} выдана.` })
       return
     }
 
@@ -259,7 +259,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (existingAppId) {
         await interaction.reply({
           content: 'У вас уже есть анкета на рассмотрении. Дождитесь решения администрации.',
-          flags: MessageFlags.Ephemeral
         })
         return
       }
@@ -274,7 +273,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const applicationChannel = await interaction.guild.channels.fetch(APPLICATION_CHANNEL_ID)
 
       if (!applicationChannel || !applicationChannel.isTextBased()) {
-        await interaction.editReply({ content: 'Канал для анкет не найден.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Канал для анкет не найден.' })
         return
       }
 
@@ -336,7 +335,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         ]
       })
 
-      await interaction.editReply({ content: 'Анкета отправлена администрации.', flags: MessageFlags.Ephemeral })
+      await interaction.editReply({ content: 'Анкета отправлена администрации.' })
       return
     }
 
@@ -350,12 +349,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const app = pendingApplications.get(messageId)
 
       if (!app) {
-        await interaction.editReply({ content: 'Анкета не найдена или уже обработана.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Анкета не найдена или уже обработана.' })
         return
       }
 
       if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
-        await interaction.editReply({ content: 'Недостаточно прав для обработки анкет.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Недостаточно прав для обработки анкет.' })
         return
       }
 
@@ -363,7 +362,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const member = await guild.members.fetch(app.userId).catch(() => null)
 
       if (!member) {
-        await interaction.editReply({ content: 'Пользователь не найден на сервере.', flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: 'Пользователь не найден на сервере.' })
         return
       }
 
@@ -371,7 +370,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         const role = await guild.roles.fetch(APPROVED_ROLE_ID)
 
         if (!role) {
-          await interaction.editReply({ content: 'Роль одобрения не найдена. Проверьте APPROVED_ROLE_ID.', flags: MessageFlags.Ephemeral })
+          await interaction.editReply({ content: 'Роль одобрения не найдена. Проверьте APPROVED_ROLE_ID.' })
           return
         }
 
@@ -390,7 +389,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
           }
         } catch (error) {
           console.error('Ошибка при выдаче роли:', error)
-          await interaction.editReply({ content: 'Не удалось выдать роль. Проверьте права бота (Manage Roles).', flags: MessageFlags.Ephemeral })
+          await interaction.editReply({ content: 'Не удалось выдать роль. Проверьте права бота (Manage Roles).' })
           return
         }
 
@@ -450,7 +449,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
           console.error(`Не удалось отправить ЛС пользователю ${app.userId}:`, dmError.message)
         }
 
-        await interaction.editReply({ content: `Анкета пользователя <@${app.userId}> отклонена.`, flags: MessageFlags.Ephemeral })
+        await interaction.editReply({ content: `Анкета пользователя <@${app.userId}> отклонена.` })
       }
 
       pendingApplications.delete(messageId)
